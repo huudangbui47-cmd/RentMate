@@ -30,8 +30,11 @@
 
 @if (!autoTranslate)
 {
-    <div class="alert alert-light-secondary small">
-        Muốn AI dịch nháp các câu chưa dịch, thêm mục <code>"Ai": { "ApiKey": "..." }</code> vào appsettings của AdminSite (giống Api) rồi chạy lại trang quản trị.
+    <div class="sq-callout">
+        <i class="ti ti-info-circle sq-callout-icon" aria-hidden="true"></i>
+        <div>
+            Muốn AI dịch nháp các câu chưa dịch, thêm mục <code>"Ai": { "ApiKey": "..." }</code> vào appsettings của AdminSite (giống Api) rồi chạy lại trang quản trị.
+        </div>
     </div>
 }
 
@@ -42,7 +45,7 @@
         <input type="search" name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Tìm trong câu gốc hoặc bản dịch..." autocomplete="off" />
     </div>
     <div class="admin-filterbar">
-        <select name="filter" class="form-select">
+        <select name="filter" class="form-select" onchange="this.form.submit()">
             <option value="">Tất cả câu</option>
             <option value="missing" selected="@(Model.Filter == "missing")">Chưa dịch (@Model.MissingCount)</option>
             <option value="machine" selected="@(Model.Filter == "machine")">AI dịch, chưa xem lại (@Model.MachineCount)</option>

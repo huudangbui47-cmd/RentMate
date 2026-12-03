@@ -4,8 +4,7 @@ import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'ui.dart';
 
-/// Chọn ngày nhận – ngày trả (mẫu "Reserve Date"): bảng trượt có lịch tháng,
-/// ngày đầu và ngày cuối là chấm tròn màu chính, các ngày ở giữa tô nhạt.
+/// Chọn ngày nhận – ngày trả: bảng trượt nền trắng, ngày đầu/cuối tròn cam #FF5C00, dải ngày ở giữa tô cam nhạt.
 Future<DateTimeRange?> showRangeCalendar(
   BuildContext context, {
   required DateTime firstDate,
@@ -40,7 +39,6 @@ class _RangeCalendarState extends State<_RangeCalendar> {
 
   void _tap(DateTime day) {
     setState(() {
-      // Chưa chọn, hoặc đã chọn đủ 2 ngày, hoặc bấm ngày trước ngày đầu: chọn lại ngày đầu
       if (_start == null || _end != null || day.isBefore(_start!)) {
         _start = day;
         _end = null;
@@ -53,7 +51,7 @@ class _RangeCalendarState extends State<_RangeCalendar> {
   @override
   Widget build(BuildContext context) {
     final loc = MaterialLocalizations.of(context);
-    final firstWeekday = loc.firstDayOfWeekIndex; // 0 = Chủ nhật
+    final firstWeekday = loc.firstDayOfWeekIndex;
     final daysInMonth = DateUtils.getDaysInMonth(_month.year, _month.month);
     final offset = (DateTime(_month.year, _month.month).weekday % 7 - firstWeekday) % 7;
     final cells = <DateTime?>[
@@ -68,10 +66,10 @@ class _RangeCalendarState extends State<_RangeCalendar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(tr('Chọn ngày thuê'), style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Row(
             children: [
-              const IconCircle(Icons.calendar_month_outlined, size: 48),
+              const IconCircle(Icons.calendar_month_outlined, size: 46),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -95,21 +93,21 @@ class _RangeCalendarState extends State<_RangeCalendar> {
               ),
             ],
           ),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider()),
           Row(
             children: [
               Expanded(
                 child: Text(
                   loc.formatMonthYear(_month),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
                 ),
               ),
               _arrow(Icons.chevron_left_rounded, _canPrev, -1),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _arrow(Icons.chevron_right_rounded, _canNext, 1),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
             children: [
               for (var i = 0; i < 7; i++)
@@ -117,13 +115,13 @@ class _RangeCalendarState extends State<_RangeCalendar> {
                   child: Center(
                     child: Text(
                       loc.narrowWeekdays[(i + firstWeekday) % 7],
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.muted),
                     ),
                   ),
                 ),
             ],
           ),
-          const Padding(padding: EdgeInsets.only(top: 12, bottom: 8), child: Divider()),
+          const Padding(padding: EdgeInsets.only(top: 10, bottom: 8), child: Divider()),
           GridView.count(
             crossAxisCount: 7,
             shrinkWrap: true,
@@ -150,11 +148,12 @@ class _RangeCalendarState extends State<_RangeCalendar> {
       customBorder: const CircleBorder(),
       onTap: enabled ? () => setState(() => _month = DateTime(_month.year, _month.month + delta)) : null,
       child: Container(
-        width: 32,
-        height: 32,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: enabled ? AppColors.ink : AppColors.border, width: 1.5),
+          color: enabled ? AppColors.card : Colors.transparent,
+          border: Border.all(color: enabled ? AppColors.border : AppColors.divider),
         ),
         child: Icon(icon, size: 20, color: enabled ? AppColors.ink : AppColors.border),
       ),
@@ -171,13 +170,13 @@ class _RangeCalendarState extends State<_RangeCalendar> {
         margin: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isEdge ? AppColors.primary : (inside ? const Color(0xFFE6E6E6) : null),
+          color: isEdge ? AppColors.primary : (inside ? AppColors.segment : null),
         ),
         alignment: Alignment.center,
         child: Text(
           '${d.day}',
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 15,
             color: isEdge ? Colors.white : (disabled ? const Color(0xFFBFC3C9) : AppColors.ink),
             fontWeight: isEdge ? FontWeight.w600 : FontWeight.w400,
           ),

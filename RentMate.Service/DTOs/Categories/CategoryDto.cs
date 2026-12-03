@@ -7,8 +7,8 @@ namespace RentMate.Service.DTOs.Categories
         public string? Description { get; set; }
         public bool IsActive { get; set; }
 
-        // Tên icon admin chọn (smartphone, camera...); null thì app tự đoán theo tên danh mục
-        public string? Icon { get; set; }
+        // Ảnh đại diện quản trị tải lên; null thì app dùng ảnh món đồ đầu tiên của danh mục
+        public string? ImageUrl { get; set; }
 
         // null là danh mục cha; app dựng cây danh mục từ trường này
         public int? ParentCategoryId { get; set; }

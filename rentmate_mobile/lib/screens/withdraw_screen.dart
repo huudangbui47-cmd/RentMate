@@ -67,7 +67,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 16),
                 children: [
                   RcCard(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
@@ -223,7 +223,7 @@ class _BankInfoScreenState extends State<BankInfoScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 16),
                 children: [
                   RcCard(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),

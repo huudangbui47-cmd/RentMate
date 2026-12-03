@@ -7,7 +7,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme.dart';
 import 'ui.dart';
-import '../services/banner_service.dart';
 import '../services/config_service.dart';
 import '../services/item_service.dart';
 import '../services/auth_service.dart';
@@ -15,10 +14,8 @@ import '../services/favorite_service.dart';
 import '../screens/guest_screen.dart';
 import '../l10n/l10n.dart';
 
-// Các khối dùng chung theo mẫu Behance "Rentcars": đầu trang tối bo tròn đáy, ô tìm kiếm kính mờ,
-// khối trắng bo 22 trên nền xám, vòng tròn icon nền hồng xám, nút đen viên thuốc, thanh điều hướng nổi.
+// Các khối dùng chung theo mẫu Behance "Automotive E-commerce App" (Carvo).
 
-/// Kiểu chữ Lexend: [size]/[weight], khoảng cách dòng [lh] (px), giãn chữ theo % cỡ chữ.
 TextStyle kText(
   double size,
   FontWeight weight, {
@@ -28,21 +25,19 @@ TextStyle kText(
   TextDecoration? decoration,
 }) => TextStyle(
   fontSize: size,
-  fontWeight: weight,
+  fontWeight: uiWeight(weight),
   height: lh == null ? null : lh / size,
   letterSpacing: size * tracking,
   color: color,
   decoration: decoration,
 );
 
-// Các kiểu chữ lặp lại nhiều trong mẫu
-final kTitle = kText(19, FontWeight.w400, lh: 23); // tiêu đề mục: "Top trends"
-final kTitle15 = kText(16, FontWeight.w400, lh: 22); // tiêu đề nhỏ, tiêu đề thanh trên
-final kViewAll = kText(14, FontWeight.w300, color: AppColors.muted); // "View all"
-final kBody12Hint = kText(12, FontWeight.w300, lh: 18, color: AppColors.muted);
-final kSub12 = kText(11, FontWeight.w300, lh: 14, color: AppColors.muted); // "Planning Your Break?"
+final kTitle = kText(19, FontWeight.w500, lh: 24);
+final kTitle15 = kText(16, FontWeight.w500, lh: 22);
+final kViewAll = kText(13.5, FontWeight.w500, color: AppColors.primary);
+final kBody12Hint = kText(13.5, FontWeight.w400, lh: 19, color: AppColors.muted);
+final kSub12 = kText(12.5, FontWeight.w400, lh: 17, color: AppColors.muted);
 
-/// Icon SVG trong assets/icons/[name].svg. Truyền [color] để tô lại màu.
 class KitIcon extends StatelessWidget {
   final String name;
   final double size;
@@ -60,13 +55,12 @@ class KitIcon extends StatelessWidget {
   }
 }
 
-/// Nút đen viên thuốc (mẫu: "Search", "View Details"). [small] cho nút trong thẻ.
 class KitButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool small;
   final bool busy;
-  final bool light; // nút trắng chữ đen (trên nền tối)
+  final bool light;
   const KitButton(this.label, {super.key, this.onPressed, this.small = false, this.busy = false, this.light = false});
 
   @override
@@ -75,15 +69,15 @@ class KitButton extends StatelessWidget {
     final bg = light ? Colors.white : AppColors.primary;
     final fg = light ? AppColors.ink : Colors.white;
     return Material(
-      color: enabled ? bg : const Color(0xFFC9CBD0),
-      borderRadius: BorderRadius.circular(30),
+      color: enabled ? bg : const Color(0xFFFFC3A1),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(10),
         onTap: enabled ? onPressed : null,
         child: Padding(
           padding: small
-              ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
-              : const EdgeInsets.symmetric(horizontal: 28, vertical: 15),
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
+              : const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           child: Center(
             widthFactor: 1,
             heightFactor: 1,
@@ -92,8 +86,8 @@ class KitButton extends StatelessWidget {
                 : Text(
                     label,
                     style: small
-                        ? kText(12, FontWeight.w400, lh: 16, color: enabled ? fg : Colors.white)
-                        : kText(15, FontWeight.w400, lh: 22, color: enabled ? fg : Colors.white),
+                        ? kText(12.5, FontWeight.w500, lh: 16, color: enabled ? fg : Colors.white)
+                        : kText(15, FontWeight.w500, lh: 22, color: enabled ? fg : Colors.white),
                   ),
           ),
         ),
@@ -102,155 +96,64 @@ class KitButton extends StatelessWidget {
   }
 }
 
-/// Đầu trang tối bo tròn đáy như mẫu. Có [images] (banner quản trị tải lên) thì làm nền ảnh chạy
-/// lần lượt, phủ tối để chữ trắng dễ đọc; không có thì dùng nền chuyển màu tối. Tự chừa chỗ cho thanh trạng thái.
+/// Nút "<" trong vòng tròn xám nhạt #F6F6F6 (đúng mọi màn phụ của mẫu Carvo).
+class KitBackButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final String? tooltip;
+  final IconData icon;
+  const KitBackButton({super.key, this.onTap, this.tooltip, this.icon = Icons.chevron_left_rounded});
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Material(
+      color: AppColors.card,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 22, color: AppColors.ink)),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+}
+
 class RcHero extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  final List<String>? images; // null: dùng banner chung do quản trị tải lên
-  const RcHero({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(18, 8, 18, 18), this.images});
+  final List<String>? images;
+  const RcHero({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 14), this.images});
 
   @override
   Widget build(BuildContext context) {
-    final list = images;
-    if (list == null) {
-      return ValueListenableBuilder<List<String>>(
-        valueListenable: BannerCenter.banners,
-        builder: (_, banners, _) => RcHero(padding: padding, images: banners, child: child),
-      );
-    }
     final top = MediaQuery.of(context).padding.top;
-    // Chữ, icon thanh trạng thái màu trắng trên ảnh tối
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0.6, -1),
-                    radius: 1.4,
-                    colors: [AppColors.heroTop, Color(0xFF2A2F37), AppColors.heroBottom],
-                    stops: [0, 0.45, 1],
-                  ),
-                ),
-              ),
+      value: SystemUiOverlayStyle.dark,
+      child: ColoredBox(
+        color: AppColors.background,
+        child: Padding(
+          padding: padding.copyWith(top: padding.top + top),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: AppColors.ink),
+            child: IconTheme.merge(
+              data: const IconThemeData(color: AppColors.ink),
+              child: child,
             ),
-            if (list.isNotEmpty) ...[
-              Positioned.fill(child: _BannerSlides(images: list)),
-              // Phủ tối: đậm hơn ở trên (thanh trạng thái, tên app) và dưới (ô tìm kiếm)
-              const Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x99000000), Color(0x40000000), Color(0x8C000000)],
-                      stops: [0, 0.5, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            Padding(
-              padding: padding.copyWith(top: padding.top + top),
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(color: Colors.white),
-                child: IconTheme.merge(
-                  data: const IconThemeData(color: Colors.white),
-                  child: child,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Ảnh banner chuyển lần lượt sau mỗi 5 giây (mờ dần sang ảnh sau), mỗi ảnh phóng to chậm cho có chuyển động.
-class _BannerSlides extends StatefulWidget {
-  final List<String> images;
-  const _BannerSlides({required this.images});
-
-  @override
-  State<_BannerSlides> createState() => _BannerSlidesState();
-}
-
-class _BannerSlidesState extends State<_BannerSlides> {
-  static const _interval = Duration(seconds: 5);
-  int _index = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _start();
-  }
-
-  @override
-  void didUpdateWidget(covariant _BannerSlides old) {
-    super.didUpdateWidget(old);
-    if (old.images.length != widget.images.length) {
-      _index = 0;
-      _start();
-    }
-  }
-
-  void _start() {
-    _timer?.cancel();
-    if (widget.images.length < 2) return;
-    _timer = Timer.periodic(_interval, (_) {
-      if (!mounted) return;
-      final next = (_index + 1) % widget.images.length;
-      // Tải trước ảnh sau để lúc chuyển không bị nháy trống
-      precacheImage(NetworkImage(widget.images[(next + 1) % widget.images.length]), context);
-      setState(() {
-        _index = next;
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final url = widget.images[_index % widget.images.length];
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 900),
-      layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey('$_index-$url'),
-        tween: Tween(begin: 1.0, end: 1.08),
-        duration: _interval + const Duration(seconds: 1),
-        builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
-        child: Image.network(
-          url,
-          fit: BoxFit.cover, // ảnh nền trang trí nên được cắt cho kín khung (khác ảnh món đồ)
-          errorBuilder: (_, _, _) => const SizedBox(),
-        ),
-      ),
-    );
-  }
-}
-
-/// Thanh trên của màn phụ theo mẫu "My Information" / "Deals": ảnh nền tối bo đáy,
-/// mũi tên quay lại (icon trơn) · tiêu đề giữa · nút phải; chừa một dải ảnh bên dưới cho giống mẫu.
+/// Thanh trên của màn phụ theo mẫu Carvo: nút "<" tròn #F6F6F6 trái · tiêu đề giữa · nút phải.
 class RcHeroBar extends StatelessWidget {
   final String title;
   final Widget? trailing;
   final Widget? leading;
-  final Widget? bottom; // vd. thanh tab, nằm trong phần ảnh
+  final Widget? bottom;
   final bool showBack;
-  final double extra; // khoảng ảnh trống dưới tiêu đề
+  final double extra;
   const RcHeroBar({
     super.key,
     required this.title,
@@ -258,69 +161,60 @@ class RcHeroBar extends StatelessWidget {
     this.leading,
     this.bottom,
     this.showBack = true,
-    this.extra = 22,
+    this.extra = 6,
   });
 
-  /// Chiều cao (không tính thanh trạng thái) để dùng làm PreferredSize.
-  static double heightFor({PreferredSizeWidget? bottom, double extra = 22}) =>
-      6 + 48 + extra + (bottom == null ? 0 : bottom.preferredSize.height + 4);
+  static double heightFor({PreferredSizeWidget? bottom, double extra = 6}) =>
+      4 + 48 + extra + (bottom == null ? 0 : bottom.preferredSize.height + 4);
 
   @override
   Widget build(BuildContext context) {
     final canPop = showBack && (ModalRoute.of(context)?.canPop ?? false);
     return RcHero(
-      padding: EdgeInsets.fromLTRB(8, 6, 8, extra),
-      child: Theme(
-        // Nút trên nền ảnh tối: chữ, icon màu trắng
-        data: Theme.of(context).copyWith(
-          iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)),
-          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Colors.white)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              height: 48,
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 56,
-                    child:
-                        leading ??
-                        (canPop
-                            ? IconButton(
-                                icon: const Icon(Icons.arrow_back_rounded, size: 26),
+      padding: EdgeInsets.fromLTRB(8, 4, 12, extra),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  child:
+                      leading ??
+                      (canPop
+                          ? Center(
+                              child: KitBackButton(
                                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                                onPressed: () => Navigator.maybePop(context),
-                              )
-                            : null),
+                                onTap: () => Navigator.maybePop(context),
+                              ),
+                            )
+                          : null),
+                ),
+                Expanded(
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: kHead(19, weight: FontWeight.w500),
                   ),
-                  Expanded(
-                    child: Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: kText(22, FontWeight.w400, color: Colors.white),
-                    ),
-                  ),
-                  // Ít nhất 56 cho cân với nút Back, rộng thêm nếu nút bên phải dài hơn (không tràn chữ)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 56),
-                    child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: trailing),
-                  ),
-                ],
-              ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 52),
+                  child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: trailing),
+                ),
+              ],
             ),
-            if (bottom != null) ...[const SizedBox(height: 4), bottom!],
-          ],
-        ),
+          ),
+          if (bottom != null) ...[const SizedBox(height: 4), bottom!],
+        ],
       ),
     );
   }
 }
 
-/// RcHeroBar dùng làm appBar của Scaffold (thay AppBar mặc định ở mọi màn phụ).
 class RcAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? title;
   final List<Widget>? actions;
@@ -352,7 +246,6 @@ class RcAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Cờ tròn đầy (không viền, không nền) cho ngôn ngữ: vi, en.
 class RcFlag extends StatelessWidget {
   final String code;
   final double size;
@@ -371,44 +264,47 @@ class RcFlag extends StatelessWidget {
   }
 }
 
-/// Ô tìm kiếm kính mờ trên đầu trang tối, có nút lọc tròn trắng bên phải.
 class RcGlassSearch extends StatelessWidget {
-  final Widget child; // thường là TextField
+  final Widget child;
   final VoidCallback? onFilter;
-  final bool filterActive; // đang lọc: chấm đỏ trên nút lọc
+  final bool filterActive;
   const RcGlassSearch({super.key, required this.child, this.onFilter, this.filterActive = false});
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(12),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
-          height: 62,
-          color: Colors.white.withValues(alpha: 0.2),
-          padding: const EdgeInsets.only(left: 18, right: 6),
+          height: 52,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          padding: const EdgeInsets.only(left: 16, right: 6),
           child: Row(
             children: [
-              const Icon(Icons.search_rounded, color: Colors.white, size: 22),
-              const SizedBox(width: 12),
+              const Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
+              const SizedBox(width: 10),
               Expanded(child: child),
               if (onFilter != null)
                 GestureDetector(
                   onTap: onFilter,
                   child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        const Icon(Icons.tune_rounded, color: AppColors.ink, size: 20),
+                        const Icon(Icons.tune_rounded, color: Colors.white, size: 20),
                         if (filterActive)
                           const Positioned(
-                            top: 10,
-                            right: 10,
-                            child: CircleAvatar(radius: 3.5, backgroundColor: AppColors.error),
+                            top: 8,
+                            right: 8,
+                            child: CircleAvatar(radius: 3.5, backgroundColor: Colors.white),
                           ),
                       ],
                     ),
@@ -422,7 +318,6 @@ class RcGlassSearch extends StatelessWidget {
   }
 }
 
-/// Tiêu đề mục: chữ 19 + dòng phụ 11 xám bên dưới, "Xem tất cả" bên phải.
 class RcSection extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -468,7 +363,6 @@ class RcSection extends StatelessWidget {
   }
 }
 
-/// Khối trắng bo 22 trên nền xám.
 class RcCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -481,7 +375,7 @@ class RcCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(14),
     this.margin = EdgeInsets.zero,
     this.onTap,
-    this.color = Colors.white,
+    this.color = AppColors.card,
   });
 
   @override
@@ -501,7 +395,6 @@ class RcCard extends StatelessWidget {
   }
 }
 
-/// Nút tròn 42: trắng có bóng nhẹ (trên ảnh), hoặc kính mờ (trên đầu trang tối).
 class RcCircleButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
@@ -519,17 +412,16 @@ class RcCircleButton extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: glass ? Colors.white.withValues(alpha: 0.18) : Colors.white,
+          color: glass ? AppColors.card : Colors.white,
           boxShadow: glass ? null : const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         alignment: Alignment.center,
-        child: Icon(icon, size: size * 0.45, color: color ?? (glass ? Colors.white : AppColors.ink)),
+        child: Icon(icon, size: size * 0.45, color: color ?? AppColors.ink),
       ),
     );
   }
 }
 
-/// Vòng tròn icon nền hồng xám (mẫu: các dòng của màn Settings).
 class RcIconCircle extends StatelessWidget {
   final IconData icon;
   final double size;
@@ -539,7 +431,7 @@ class RcIconCircle extends StatelessWidget {
     this.icon, {
     super.key,
     this.size = 38,
-    this.color = AppColors.ink,
+    this.color = AppColors.primary,
     this.background = AppColors.tint,
   });
 
@@ -555,7 +447,7 @@ class RcIconCircle extends StatelessWidget {
   }
 }
 
-/// Nhóm dòng menu trong một khối trắng, có nhãn nhỏ xám ở trên (mẫu: "Preferences", "Account").
+/// Nhóm dòng menu theo bản thiết kế Tài khoản Carvo: khung #F6F6F6 bo 14, đường kẻ ngăn mảnh gọn.
 class RcMenuGroup extends StatelessWidget {
   final String? label;
   final List<Widget> children;
@@ -563,24 +455,32 @@ class RcMenuGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RcCard(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (label != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(2, 2, 2, 4),
-              child: Text(label!, style: kText(14, FontWeight.w300, color: AppColors.muted)),
-            ),
-          ...children,
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (label != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(label!, style: kText(13, FontWeight.w500, color: AppColors.muted)),
+          ),
+        RcCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(height: 1, color: AppColors.divider),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// Một dòng menu: vòng tròn icon · tên · (dòng phụ) · phần đuôi (mặc định mũi tên).
+/// Một dòng menu Carvo: vòng tròn nền cam nhạt #FFF1E8 + icon cam #FF5C00 · chữ · mũi tên phải.
 class RcMenuItem extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -603,29 +503,29 @@ class RcMenuItem extends StatelessWidget {
     final color = danger ? AppColors.error : AppColors.ink;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
             RcIconCircle(
               icon,
-              size: 40,
-              color: color,
-              background: danger ? AppColors.error.withValues(alpha: 0.08) : AppColors.tint,
+              size: 38,
+              color: danger ? AppColors.error : AppColors.primary,
+              background: danger ? AppColors.error.withValues(alpha: 0.1) : AppColors.tint,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: kText(16, FontWeight.w400, color: color)),
+                  Text(title, style: kText(15, FontWeight.w400, color: color)),
                   if (subtitle != null && subtitle!.isNotEmpty)
                     Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: kSub12),
                 ],
               ),
             ),
-            trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.ink, size: 22),
+            trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 22),
           ],
         ),
       ),
@@ -633,7 +533,6 @@ class RcMenuItem extends StatelessWidget {
   }
 }
 
-/// Viên thuốc chọn lọc (danh mục): vòng tròn logo/icon bên trái + tên. Đang chọn nền đen chữ trắng.
 class RcChip extends StatelessWidget {
   final String label;
   final Widget? leading;
@@ -647,24 +546,23 @@ class RcChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        height: 42,
-        padding: EdgeInsets.only(left: leading == null ? 16 : 8, right: 16),
+        height: 40,
+        padding: EdgeInsets.only(left: leading == null ? 14 : 8, right: 14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : Colors.white,
-          borderRadius: BorderRadius.circular(21),
+          color: selected ? AppColors.primary : AppColors.card,
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (leading != null) ...[
-              // Logo danh mục trong khung tròn, không có nền phía sau
               ClipOval(
                 child: SizedBox(
-                  width: 28,
-                  height: 28,
+                  width: 26,
+                  height: 26,
                   child: Center(
                     child: IconTheme(
-                      data: IconThemeData(size: 22, color: selected ? Colors.white : AppColors.ink),
+                      data: IconThemeData(size: 20, color: selected ? Colors.white : AppColors.ink),
                       child: leading!,
                     ),
                   ),
@@ -674,11 +572,7 @@ class RcChip extends StatelessWidget {
             ],
             Text(
               label,
-              style: kText(
-                13,
-                selected ? FontWeight.w400 : FontWeight.w300,
-                color: selected ? Colors.white : AppColors.ink,
-              ),
+              style: kText(13, selected ? FontWeight.w500 : FontWeight.w400, color: selected ? Colors.white : AppColors.ink),
             ),
           ],
         ),
@@ -687,7 +581,6 @@ class RcChip extends StatelessWidget {
   }
 }
 
-/// Khung ảnh vuông (mặc định nền trắng như thẻ của mẫu), ảnh hiện trọn (không cắt) – áp dụng cho mọi ảnh đồ cho thuê.
 class RcSquareImage extends StatelessWidget {
   final String? url;
   final String categoryName;
@@ -698,9 +591,9 @@ class RcSquareImage extends StatelessWidget {
     super.key,
     this.url,
     required this.categoryName,
-    this.radius = 16,
-    this.inset = 4,
-    this.background = Colors.white,
+    this.radius = 12,
+    this.inset = 6,
+    this.background = AppColors.card,
   });
 
   @override
@@ -717,7 +610,13 @@ class RcSquareImage extends StatelessWidget {
               if (url == null) return fallback;
               return Padding(
                 padding: EdgeInsets.all(inset),
-                child: Image.network(url!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback),
+                child: Image.network(
+                  url!,
+                  fit: BoxFit.contain,
+                  color: background,
+                  colorBlendMode: BlendMode.multiply,
+                  errorBuilder: (_, _, _) => fallback,
+                ),
               );
             },
           ),
@@ -727,12 +626,11 @@ class RcSquareImage extends StatelessWidget {
   }
 }
 
-/// Thanh điều hướng nổi kính mờ của mẫu: các nút tròn, nút đang chọn màu đen.
 class RcNavPill extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
   final List<IconData> icons;
-  final Set<int> dots; // nút có chấm đỏ (có thông báo/tin chưa đọc)
+  final Set<int> dots;
   const RcNavPill({super.key, required this.index, required this.onTap, required this.icons, this.dots = const {}});
 
   @override
@@ -743,51 +641,43 @@ class RcNavPill extends StatelessWidget {
       child: Center(
         heightFactor: 1,
         child: Container(
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(40),
-            boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 8))],
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(36),
+            boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 20, offset: Offset(0, 6))],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(40),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                color: const Color(0xFFEBECEE).withValues(alpha: 0.72),
-                padding: const EdgeInsets.all(5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < icons.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 4),
-                      GestureDetector(
-                        onTap: () => onTap(i),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i == index ? AppColors.primary : Colors.white.withValues(alpha: 0.8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < icons.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                GestureDetector(
+                  onTap: () => onTap(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == index ? AppColors.primary : Colors.transparent,
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(icons[i], size: 23, color: i == index ? Colors.white : AppColors.muted),
+                        if (dots.contains(i))
+                          const Positioned(
+                            top: 10,
+                            right: 10,
+                            child: CircleAvatar(radius: 3.5, backgroundColor: AppColors.error),
                           ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Icon(icons[i], size: 24, color: i == index ? Colors.white : const Color(0xFF222326)),
-                              if (dots.contains(i))
-                                const Positioned(
-                                  top: 15,
-                                  right: 15,
-                                  child: CircleAvatar(radius: 3.5, backgroundColor: AppColors.error),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              ],
+            ],
           ),
         ),
       ),
@@ -795,7 +685,6 @@ class RcNavPill extends StatelessWidget {
   }
 }
 
-/// Hộp "Hỗ trợ": số điện thoại / email hỗ trợ do quản trị cài đặt, chạm để chép.
 void showSupportSheet(BuildContext context) {
   final contacts = <(IconData, String)>[
     if (AppConfig.supportPhone != null) (Icons.call_outlined, AppConfig.supportPhone!),
@@ -812,31 +701,35 @@ void showSupportSheet(BuildContext context) {
         children: [
           Text(
             tr('Cần giúp đỡ? Liên hệ đội ngũ hỗ trợ, chạm để chép thông tin.'),
-            style: kText(14, FontWeight.w300, lh: 21, color: AppColors.muted),
+            style: kText(14, FontWeight.w400, lh: 21, color: AppColors.muted),
           ),
           const SizedBox(height: 12),
           if (contacts.isEmpty)
-            Text(tr('Chưa có thông tin liên hệ.'), style: kText(14, FontWeight.w300))
+            Text(tr('Chưa có thông tin liên hệ.'), style: kText(14, FontWeight.w400))
           else
-            for (final c in contacts)
-              RcMenuItem(
-                icon: c.$1,
-                title: c.$2,
-                trailing: const Icon(Icons.copy_rounded, size: 18, color: AppColors.muted),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: c.$2));
-                  Navigator.pop(ctx);
-                  showSnack(context, tr('Đã chép {0}', [c.$2]));
-                },
-              ),
+            RcMenuGroup(
+              children: [
+                for (final c in contacts)
+                  RcMenuItem(
+                    icon: c.$1,
+                    title: c.$2,
+                    trailing: const Icon(Icons.copy_rounded, size: 18, color: AppColors.muted),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: c.$2));
+                      Navigator.pop(ctx);
+                      showSnack(context, tr('Đã chép {0}', [c.$2]));
+                    },
+                  ),
+              ],
+            ),
         ],
       ),
     ),
   );
 }
 
-/// Khung màn đăng nhập / đăng ký: ảnh đầu trang (tên app giữa, cờ ngôn ngữ phải, lời chào lớn),
-/// khối trắng bo 28 đè lên mép ảnh chứa form, giống tờ "Pickup & Return" của mẫu.
+/// Khung màn đăng nhập / đăng ký theo phong cách Carvo: nền trắng sạch, thương hiệu cam #FF5C00,
+/// ô nhập viền mảnh bo 10, nút chính cam rực.
 class RcAuthLayout extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -849,11 +742,12 @@ class RcAuthLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final canPop = ModalRoute.of(context)?.canPop ?? false;
     return Scaffold(
+      backgroundColor: Colors.white,
       body: ListView(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 24),
         children: [
           RcHero(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 70),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -862,51 +756,40 @@ class RcAuthLayout extends StatelessWidget {
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 56,
+                        width: 48,
                         child:
                             leading ??
                             (canPop
-                                ? IconButton(
-                                    icon: const Icon(Icons.arrow_back_rounded, size: 26, color: Colors.white),
-                                    onPressed: () => Navigator.maybePop(context),
-                                  )
+                                ? KitBackButton(onTap: () => Navigator.maybePop(context))
                                 : null),
                       ),
                       Expanded(
                         child: Text(
                           appName,
                           textAlign: TextAlign.center,
-                          style: kText(22, FontWeight.w600, color: Colors.white),
+                          style: kHead(22, weight: FontWeight.w700, color: AppColors.primary),
                         ),
                       ),
-                      SizedBox(width: 56, child: Center(child: trailing)),
+                      SizedBox(width: 48, child: Center(child: trailing)),
                     ],
                   ),
                 ),
-                const SizedBox(height: 34),
+                const SizedBox(height: 28),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(title, style: kText(28, FontWeight.w400, lh: 34, color: Colors.white)),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(title, style: kHead(26, weight: FontWeight.w600, lh: 33)),
                 ),
                 if (subtitle != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-                    child: Text(
-                      subtitle!,
-                      style: kText(13, FontWeight.w300, lh: 19, color: Colors.white.withValues(alpha: 0.85)),
-                    ),
+                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                    child: Text(subtitle!, style: kText(13.5, FontWeight.w400, lh: 20, color: AppColors.muted)),
                   ),
               ],
             ),
           ),
-          Transform.translate(
-            offset: const Offset(0, -46),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12),
-              padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28)),
-              child: child,
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: pagePadding + 2),
+            child: child,
           ),
         ],
       ),
@@ -914,25 +797,67 @@ class RcAuthLayout extends StatelessWidget {
   }
 }
 
-/// Hộp "Giới thiệu về RentMate" (menu ☰ và Tài khoản).
 void showAboutSheet(BuildContext context) {
+  Widget highlight(IconData icon, String title, String subtitle) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: RcCard(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RcIconCircle(icon, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: kHead(14.5, weight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: kText(13, FontWeight.w400, lh: 19, color: AppColors.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   showAppSheet<void>(
     context,
-    title: tr('Giới thiệu về {0}', [appName]),
-    builder: (_) => Padding(
-      padding: const EdgeInsets.fromLTRB(pagePadding + 4, 0, pagePadding + 4, 28),
-      child: Text(
-        tr(
-          '{0} là nơi cho thuê và thuê đồ giữa mọi người: đăng món đồ bạn ít dùng để kiếm thêm, hoặc thuê đúng thứ bạn cần trong vài ngày thay vì phải mua. Tiền thuê và tiền cọc được giữ an toàn trong ví, có biên bản giao nhận bằng ảnh cho cả hai bên.',
-          [appName],
-        ),
-        style: kText(14, FontWeight.w300, lh: 22),
+    title: tr('Blog của chúng tôi'),
+    builder: (_) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(pagePadding + 2, 0, pagePadding + 2, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr(
+              '{0} là nơi cho thuê và thuê đồ giữa mọi người: đăng món đồ bạn ít dùng để kiếm thêm, hoặc thuê đúng thứ bạn cần trong vài ngày thay vì phải mua. Tiền thuê và tiền cọc được giữ an toàn trong ví, có biên bản giao nhận bằng ảnh cho cả hai bên.',
+              [appName],
+            ),
+            style: kText(14, FontWeight.w400, lh: 22),
+          ),
+          highlight(
+            Icons.verified_user_outlined,
+            tr('Ví giữ cọc an toàn'),
+            tr('Tiền thuê và cọc được bảo vệ cho đến khi hoàn tất giao nhận.'),
+          ),
+          highlight(
+            Icons.photo_camera_outlined,
+            tr('Biên bản ảnh minh bạch'),
+            tr('Chụp ảnh đối chiếu trước và sau thuê, có AI hỗ trợ kiểm tra.'),
+          ),
+          highlight(
+            Icons.savings_outlined,
+            tr('Thuê tiết kiệm, cho thuê sinh lời'),
+            tr('Trải nghiệm đồ xịn chỉ trong vài ngày hoặc kiếm thêm từ đồ ít dùng.'),
+          ),
+        ],
       ),
     ),
   );
 }
 
-/// Ô ngôn ngữ ở cuối dòng "Ngôn ngữ" (như ô "US$ 🇺🇸" của mẫu): khung viền bo nhẹ, mã ngôn ngữ + cờ tròn.
 class LanguageBadge extends StatelessWidget {
   final String code;
   const LanguageBadge({super.key, required this.code});
@@ -940,25 +865,25 @@ class LanguageBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 40,
-      padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
+      height: 36,
+      padding: const EdgeInsets.fromLTRB(10, 0, 6, 0),
       decoration: BoxDecoration(
+        color: Colors.white,
         border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(code.toUpperCase(), style: kText(15, FontWeight.w400)),
-          const SizedBox(width: 8),
-          RcFlag(code, size: 26),
+          Text(code.toUpperCase(), style: kText(13, FontWeight.w500)),
+          const SizedBox(width: 6),
+          RcFlag(code, size: 22),
         ],
       ),
     );
   }
 }
 
-/// Nhãn xám bo tròn ở góc thẻ, như "10% OFF" của mẫu Deals
 class RcTag extends StatelessWidget {
   final String text;
   final bool dark;
@@ -967,17 +892,16 @@ class RcTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: dark ? AppColors.primary : const Color(0xFFF1F2F4),
-        borderRadius: BorderRadius.circular(16),
+        color: dark ? AppColors.primary : AppColors.tint,
+        borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(text, style: kText(12, FontWeight.w400, color: dark ? Colors.white : AppColors.ink)),
+      child: Text(text, style: kText(12, FontWeight.w500, color: dark ? Colors.white : AppColors.primary)),
     );
   }
 }
 
-/// Khối ưu đãi trong chi tiết đồ: "Giảm 10% khi thuê từ 7 ngày"
 class DealBanner extends StatelessWidget {
   final Item item;
   const DealBanner({super.key, required this.item});
@@ -986,7 +910,7 @@ class DealBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-      decoration: BoxDecoration(color: const Color(0xFFF1F2F4), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: AppColors.tint, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           RcTag(tr('-{0}%', [item.discountPercent]), dark: true),
@@ -994,7 +918,7 @@ class DealBanner extends StatelessWidget {
           Expanded(
             child: Text(
               tr('Giảm {0}% tiền thuê khi thuê từ {1} ngày', [item.discountPercent, item.discountMinDays]),
-              style: kText(13, FontWeight.w400, lh: 18),
+              style: kText(13, FontWeight.w500, lh: 18),
             ),
           ),
         ],
@@ -1003,7 +927,6 @@ class DealBanner extends StatelessWidget {
   }
 }
 
-/// Thẻ "Deals" của mẫu: nhãn giảm giá góc trái, ảnh giữa, "Giảm đến X%" giữa, mô tả xám, nút đen "Xem chi tiết"
 class DealCard extends StatelessWidget {
   final Item item;
   final VoidCallback onTap;
@@ -1012,13 +935,13 @@ class DealCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(28),
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1031,7 +954,7 @@ class DealCard extends StatelessWidget {
                       child: RcSquareImage(url: item.imageUrl, categoryName: item.categoryName, radius: 12, inset: 0),
                     ),
                   ),
-                  Positioned(left: 0, top: 0, child: RcTag(tr('Giảm {0}%', [item.discountPercent]))),
+                  Positioned(left: 0, top: 0, child: RcTag(tr('Giảm {0}%', [item.discountPercent]), dark: true)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -1040,7 +963,7 @@ class DealCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: kText(18, FontWeight.w400, lh: 24),
+                style: kText(17, FontWeight.w500, lh: 22),
               ),
               const SizedBox(height: 4),
               Text(
@@ -1052,7 +975,7 @@ class DealCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: kText(12, FontWeight.w300, lh: 17, color: AppColors.muted),
+                style: kText(12, FontWeight.w400, lh: 17, color: AppColors.muted),
               ),
               const Spacer(),
               FilledButton(onPressed: onTap, child: Text(tr('Xem chi tiết'))),
@@ -1064,8 +987,6 @@ class DealCard extends StatelessWidget {
   }
 }
 
-/// Trái tim lưu yêu thích: viền khi chưa lưu, tô đen khi đã lưu. Khách chưa đăng nhập thì nhắc đăng nhập.
-/// [circle]: đặt trong vòng tròn trắng (đầu ảnh chi tiết đồ), không thì chỉ có icon (góc thẻ).
 class FavoriteHeart extends StatelessWidget {
   final int itemId;
   final bool circle;
@@ -1089,19 +1010,28 @@ class FavoriteHeart extends StatelessWidget {
       valueListenable: FavoriteCenter.ids,
       builder: (context, ids, _) {
         final saved = ids.contains(itemId);
-        final icon = saved ? Icons.favorite_rounded : Icons.favorite_border_rounded;
-        if (circle) {
-          return RcCircleButton(icon: icon, onTap: () => _toggle(context));
-        }
+        final box = circle ? 38.0 : 30.0;
         return GestureDetector(
           onTap: () => _toggle(context),
           behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
+          child: Container(
+            width: box,
+            height: box,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: Color(0x0F000000), blurRadius: 6, offset: Offset(0, 1))],
+            ),
+            alignment: Alignment.center,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-              child: Icon(icon, key: ValueKey(saved), size: 22, color: AppColors.ink),
+              child: Icon(
+                saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                key: ValueKey(saved),
+                size: circle ? 20 : 16,
+                color: saved ? AppColors.primary : AppColors.muted,
+              ),
             ),
           ),
         );

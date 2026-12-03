@@ -347,6 +347,23 @@
     font-size: 0.92rem;
 }
 
+/* Trang Danh mục: ảnh đại diện thu nhỏ (nền xám nhạt như ô danh mục trên app) */
+.rm-category-thumb {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #f6f6f6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rm-category-thumb-empty {
+    color: var(--tblr-secondary, #999);
+}
+
 /* Trang Banner trang chủ: ảnh thu nhỏ trong bảng */
 .rm-banner-thumb {
     width: 160px;

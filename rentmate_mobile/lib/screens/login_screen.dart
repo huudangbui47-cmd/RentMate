@@ -11,7 +11,6 @@ import '../l10n/l10n.dart';
 import '../widgets/language_picker.dart';
 
 class LoginScreen extends StatefulWidget {
-  /// true khi bị đưa về đây vì phiên hết hạn (token hết hạn, bị khóa, đổi mật khẩu ở máy khác).
   final bool sessionExpired;
   const LoginScreen({super.key, this.sessionExpired = false});
 
@@ -49,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await _auth.login(_email.text.trim(), _password.text);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MainShell()));
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const MainShell()), (_) => false);
     } catch (e) {
       if (mounted) showSnack(context, errorText(e), error: true);
     } finally {
@@ -67,8 +66,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // Mẫu "Login": nút đổi ngôn ngữ góc phải, tiêu đề lớn, nhãn đậm trên ô nhập, "Quên mật khẩu ?" bên phải,
-  // nút Đăng nhập, dòng "Chưa có tài khoản ? Đăng ký" ở dưới.
   @override
   Widget build(BuildContext context) {
     return RcAuthLayout(
@@ -108,26 +105,24 @@ class _LoginScreenState extends State<LoginScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: _loading ? null : _forgot,
-                style: TextButton.styleFrom(foregroundColor: AppColors.ink),
                 child: Text(
                   tr('Quên mật khẩu?'),
-                  style: kText(14, FontWeight.w400, decoration: TextDecoration.underline),
+                  style: kText(13.5, FontWeight.w500, color: AppColors.primary),
                 ),
               ),
             ),
             const SizedBox(height: 6),
             BusyButton(busy: _loading, onPressed: _submit, label: tr('Đăng nhập')),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(tr('Chưa có tài khoản?'), style: kText(14, FontWeight.w300, color: AppColors.muted)),
+                Text(tr('Chưa có tài khoản?'), style: kText(14, FontWeight.w400, color: AppColors.muted)),
                 TextButton(
                   onPressed: _loading
                       ? null
                       : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.ink),
-                  child: Text(tr('Đăng ký ngay'), style: kText(14, FontWeight.w500)),
+                  child: Text(tr('Đăng ký ngay'), style: kText(14, FontWeight.w600, color: AppColors.primary)),
                 ),
               ],
             ),
@@ -146,9 +141,11 @@ class _LoginScreenState extends State<LoginScreen> {
             OutlinedButton(
               onPressed: _loading
                   ? null
-                  : () => Navigator.of(
-                      context,
-                    ).pushReplacement(MaterialPageRoute(builder: (_) => const MainShell(guest: true))),
+                  : () => Navigator.of(context).canPop()
+                        ? Navigator.of(context).pop()
+                        : Navigator.of(
+                            context,
+                          ).pushReplacement(MaterialPageRoute(builder: (_) => const MainShell(guest: true))),
               child: Text(tr('Xem trước với tư cách khách')),
             ),
           ],

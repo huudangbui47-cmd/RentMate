@@ -6,17 +6,18 @@ import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'notifications_screen.dart';
-import 'login_screen.dart';
 import '../l10n/l10n.dart';
 import '../widgets/language_picker.dart';
 import 'main_shell.dart';
 import 'my_items_screen.dart';
 import 'favorites_screen.dart';
-import 'item_form_screen.dart';
 import 'wallet_screen.dart';
 import '../services/notification_service.dart';
 import '../widgets/kit.dart';
+import '../widgets/ubi.dart';
 
+/// Màn Tài khoản chuẩn bản thiết kế Carvo (Board 4):
+/// Tiêu đề "Tài khoản" giữa, thẻ hồ sơ #F6F6F6, nhóm menu gọn với icon tròn nền cam nhạt, nút Đăng xuất đỏ.
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
 
@@ -42,9 +43,9 @@ class _AccountScreenState extends State<AccountScreen> {
         padding: const EdgeInsets.symmetric(horizontal: pagePadding, vertical: 10),
         child: Row(
           children: [
-            IconCircle(icon, size: 48),
-            const SizedBox(width: 16),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
+            IconCircle(icon, size: 46),
+            const SizedBox(width: 14),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
           ],
         ),
       ),
@@ -95,171 +96,118 @@ class _AccountScreenState extends State<AccountScreen> {
       title: tr('Đăng xuất?'),
       message: tr('Bạn sẽ cần đăng nhập lại để dùng RentMate.'),
       confirmText: tr('Đăng xuất'),
+      danger: true,
     )) {
       return;
     }
     await AuthService().logout();
+    NotificationCenter.instance.reset();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+    Navigator.of(
+      context,
+    ).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const MainShell(guest: true)), (_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: ubiStatusBarSpace,
       body: FutureBuilder<Profile>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done && !snap.hasData) {
-            return Column(
-              children: [
-                RcHeroBar(title: tr('Tài khoản')),
-                const Expanded(child: LoadingView()),
-              ],
-            );
-          }
-          if (snap.hasError) {
-            return Column(
-              children: [
-                RcHeroBar(title: tr('Tài khoản')),
-                Expanded(
-                  child: ErrorView(message: errorText(snap.error!), onRetry: _reload),
-                ),
-              ],
-            );
-          }
+          if (snap.connectionState != ConnectionState.done && !snap.hasData) return const LoadingView();
+          if (snap.hasError) return ErrorView(message: errorText(snap.error!), onRetry: _reload);
           final p = snap.data!;
-          // Mẫu "Settings": đầu trang ảnh chỉ có lời chào + ảnh đại diện; khối "Tuỳ chọn", khối "Tài khoản"
-          // (dòng nào cũng có mũi tên, Đăng xuất cũng vậy); nhãn "Trợ giúp" nằm ngoài khối.
           return RefreshIndicator(
+            color: AppColors.primary,
             onRefresh: _reload,
-            edgeOffset: MediaQuery.of(context).padding.top,
             child: ListView(
-              padding: EdgeInsets.only(bottom: navPillSpace(context)),
+              padding: EdgeInsets.fromLTRB(pagePadding, 14, pagePadding, navPillSpace(context)),
               children: [
-                _header(p),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      RcMenuGroup(
-                        label: tr('Tuỳ chọn'),
-                        children: [
-                          RcMenuItem(
-                            icon: Icons.translate_rounded,
-                            title: tr('Ngôn ngữ'),
-                            trailing: LanguageBadge(code: currentLanguage),
-                            onTap: () => showLanguagePicker(
-                              context,
-                              rebuild: () => const MainShell(initialIndex: MainShell.accountTab),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      RcMenuGroup(
-                        label: tr('Tài khoản'),
-                        children: [
-                          RcMenuItem(
-                            icon: Icons.person_outline_rounded,
-                            title: tr('Thông tin cá nhân'),
-                            onTap: () async {
-                              final changed = await Navigator.of(
-                                context,
-                              ).push<bool>(MaterialPageRoute(builder: (_) => EditProfileScreen(profile: p)));
-                              if (changed == true) await _reload();
-                            },
-                          ),
-                          RcMenuItem(
-                            icon: Icons.event_note_outlined,
-                            title: tr('Đơn thuê của tôi'),
-                            onTap: () => NotificationCenter.instance.openTab?.call(MainShell.rentalsTab),
-                          ),
-                          RcMenuItem(
-                            icon: Icons.favorite_border_rounded,
-                            title: tr('Yêu thích'),
-                            onTap: () =>
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
-                          ),
-                          RcMenuItem(
-                            icon: Icons.add_circle_outline_rounded,
-                            title: tr('Đăng đồ cho thuê'),
-                            onTap: () =>
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ItemFormScreen())),
-                          ),
-                          RcMenuItem(
-                            icon: Icons.inventory_2_outlined,
-                            title: tr('Đồ cho thuê của tôi'),
-                            onTap: () =>
-                                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyItemsScreen())),
-                          ),
-                          RcMenuItem(
-                            icon: Icons.account_balance_wallet_outlined,
-                            title: tr('Ví RentMate'),
-                            onTap: () => Navigator.of(
-                              context,
-                            ).push(MaterialPageRoute(builder: (_) => const WalletScreen(standalone: true))),
-                          ),
-                          ValueListenableBuilder<int>(
-                            valueListenable: NotificationCenter.instance.unread,
-                            builder: (_, count, _) => RcMenuItem(
-                              icon: Icons.notifications_none_rounded,
-                              title: tr('Thông báo'),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (count > 0)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.error,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        count > 99 ? '99+' : '$count',
-                                        style: kText(11, FontWeight.w500, color: Colors.white),
-                                      ),
-                                    ),
-                                  const SizedBox(width: 4),
-                                  const Icon(Icons.chevron_right_rounded, size: 22),
-                                ],
+                Text(
+                  tr('Tài khoản'),
+                  textAlign: TextAlign.center,
+                  style: kHead(19, weight: FontWeight.w500),
+                ),
+                const SizedBox(height: 16),
+                _profileCard(p),
+                const SizedBox(height: 16),
+                RcMenuGroup(
+                  label: tr('Tiện ích'),
+                  children: [
+                    RcMenuItem(
+                      icon: Icons.inventory_2_outlined,
+                      title: tr('Đồ cho thuê của tôi'),
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyItemsScreen())),
+                    ),
+                    RcMenuItem(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: tr('Ví RentMate'),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).push(MaterialPageRoute(builder: (_) => const WalletScreen(standalone: true))),
+                    ),
+                    RcMenuItem(
+                      icon: Icons.favorite_border_rounded,
+                      title: tr('Yêu thích'),
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: NotificationCenter.instance.unread,
+                      builder: (_, count, _) => RcMenuItem(
+                        icon: Icons.notifications_none_rounded,
+                        title: tr('Thông báo'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (count > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  count > 99 ? '99+' : '$count',
+                                  style: kText(12, FontWeight.w600, color: Colors.white),
+                                ),
                               ),
-                              onTap: NotificationsScreen.open,
-                            ),
-                          ),
-                          RcMenuItem(
-                            icon: Icons.lock_outline_rounded,
-                            title: tr('Đổi mật khẩu'),
-                            onTap: () => Navigator.of(
-                              context,
-                            ).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-                          ),
-                          RcMenuItem(icon: Icons.logout_rounded, title: tr('Đăng xuất'), onTap: _logout),
-                        ],
-                      ),
-                      // Nhãn nằm ngoài khối như "Help and Settings" của mẫu
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                        child: Text(
-                          tr('Trợ giúp và cài đặt'),
-                          style: kText(14, FontWeight.w300, color: AppColors.muted),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right_rounded, size: 22, color: AppColors.muted),
+                          ],
                         ),
+                        onTap: NotificationsScreen.open,
                       ),
-                      RcMenuGroup(
-                        children: [
-                          RcMenuItem(
-                            icon: Icons.support_agent_rounded,
-                            title: tr('Hỗ trợ'),
-                            onTap: () => showSupportSheet(context),
-                          ),
-                          RcMenuItem(
-                            icon: Icons.info_outline_rounded,
-                            title: tr('Giới thiệu về {0}', [appName]),
-                            onTap: () => showAboutSheet(context),
-                          ),
-                        ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                RcMenuGroup(
+                  label: tr('Cài đặt'),
+                  children: [
+                    RcMenuItem(
+                      icon: Icons.translate_rounded,
+                      title: tr('Ngôn ngữ ({0})', [currentLanguage.toUpperCase()]),
+                      onTap: () => showLanguagePicker(
+                        context,
+                        rebuild: () => const MainShell(initialIndex: MainShell.accountTab),
                       ),
-                    ],
+                    ),
+                    RcMenuItem(
+                      icon: Icons.support_agent_rounded,
+                      title: tr('Hỗ trợ'),
+                      onTap: () => showSupportSheet(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: TextButton(
+                    onPressed: _logout,
+                    style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                    child: Text(tr('Đăng Xuất'), style: kText(15, FontWeight.w500, color: AppColors.error)),
                   ),
                 ),
               ],
@@ -270,46 +218,55 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  // Đầu trang như "Settings" của mẫu: một hàng duy nhất, lời chào ở giữa, ảnh đại diện bên phải
-  Widget _header(Profile p) {
-    return RcHero(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-      child: SizedBox(
-        height: 48,
-        child: Row(
-          children: [
-            const SizedBox(width: 48),
-            Expanded(
-              child: Text(
-                tr('Chào, {0}', [p.fullName]),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: kText(23, FontWeight.w400, color: Colors.white),
-              ),
+  Widget _profileCard(Profile p) {
+    return RcCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () async {
+        final changed = await Navigator.of(
+          context,
+        ).push<bool>(MaterialPageRoute(builder: (_) => EditProfileScreen(profile: p)));
+        if (changed == true) await _reload();
+      },
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: _uploadingAvatar ? null : () => _avatarMenu(p),
+            child: _uploadingAvatar
+                ? const SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : UserAvatar(name: p.fullName, url: p.avatarUrl, radius: 26),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.fullName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: kHead(16, weight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  p.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: kText(13, FontWeight.w400, color: AppColors.muted),
+                ),
+              ],
             ),
-            GestureDetector(
-              onTap: _uploadingAvatar ? null : () => _avatarMenu(p),
-              child: _uploadingAvatar
-                  ? const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Padding(
-                        padding: EdgeInsets.all(12),
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      ),
-                    )
-                  : UserAvatar(name: p.fullName, url: p.avatarUrl, radius: 24),
-            ),
-          ],
-        ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        ],
       ),
     );
   }
 }
 
-/// Đầu trang của màn con trong Tài khoản (mẫu "My Information"): đầu trang ảnh cao, hàng tiêu đề ở trên,
-/// ảnh đại diện lớn nằm giữa phần ảnh (viền kính mờ), huy hiệu máy ảnh ở góc dưới phải.
 class ProfileHeroHeader extends StatelessWidget {
   final String title;
   final String name;
@@ -329,12 +286,12 @@ class ProfileHeroHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const size = 112.0;
+    const size = 108.0;
     return RcHeroBar(
       title: title,
-      extra: 28,
+      extra: 24,
       bottom: Padding(
-        padding: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.only(top: 12),
         child: Center(
           child: GestureDetector(
             onTap: busy ? null : onAvatar,
@@ -343,12 +300,12 @@ class ProfileHeroHeader extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.35), shape: BoxShape.circle),
+                  decoration: const BoxDecoration(color: AppColors.lilac, shape: BoxShape.circle),
                   child: busy
                       ? const CircleAvatar(
                           radius: size / 2 - 4,
-                          backgroundColor: Colors.white24,
-                          child: CircularProgressIndicator(color: Colors.white),
+                          backgroundColor: Colors.white,
+                          child: CircularProgressIndicator(),
                         )
                       : UserAvatar(name: name, url: avatarUrl, radius: size / 2 - 4),
                 ),
@@ -358,8 +315,8 @@ class ProfileHeroHeader extends StatelessWidget {
                     bottom: 4,
                     child: CircleAvatar(
                       radius: 15,
-                      backgroundColor: Colors.white,
-                      child: Icon(Icons.camera_alt_outlined, size: 16, color: AppColors.ink),
+                      backgroundColor: AppColors.primary,
+                      child: Icon(Icons.camera_alt_outlined, size: 16, color: Colors.white),
                     ),
                   ),
               ],
@@ -397,9 +354,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       imageQuality: 85,
     );
     if (file == null || !mounted) return;
-    setState(() {
-      _uploading = true;
-    });
+    setState(() => _uploading = true);
     try {
       await AccountService().uploadAvatar(file);
       final p = await AccountService().getProfile();
@@ -412,11 +367,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (e) {
       if (mounted) showSnack(context, errorText(e), error: true);
     } finally {
-      if (mounted) {
-        setState(() {
-          _uploading = false;
-        });
-      }
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
@@ -467,69 +418,66 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 busy: _uploading,
                 onAvatar: _changeAvatar,
               ),
-              const SizedBox(height: 12),
-              // Như "My Information": mỗi nhóm ô nhập một khối trắng, nhãn xám trên ô dạng viên thuốc
-              _card([
-                LabeledField(
-                  label: tr('Họ tên'),
-                  child: TextFormField(
-                    controller: _name,
-                    decoration: InputDecoration(hintText: tr('Nguyễn Văn A')),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? tr('Vui lòng nhập họ tên') : null,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LabeledField(
-                  label: tr('Số điện thoại'),
-                  child: TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      prefixIcon: const Padding(
-                        padding: EdgeInsets.only(left: 14, right: 8),
-                        child: RcFlag('vi', size: 22),
-                      ),
-                      prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-                    ),
-                    validator: phoneError,
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              _card([
-                LabeledField(
-                  label: tr('Địa chỉ (không bắt buộc)'),
-                  child: TextFormField(
-                    controller: _address,
-                    decoration: InputDecoration(hintText: tr('Nơi thuận tiện để giao nhận đồ')),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LabeledField(
-                  label: 'Email',
-                  child: TextFormField(
-                    initialValue: widget.profile.email,
-                    enabled: false,
-                    decoration: InputDecoration(
-                      helperText: tr('Email dùng để đăng nhập, muốn đổi hãy liên hệ RentMate.'),
-                      helperMaxLines: 2,
-                    ),
-                  ),
-                ),
-              ]),
-              // Như mẫu: "Change Password" căn giữa trên nền xám, dưới là nút đen "Save"
-              const SizedBox(height: 14),
-              Center(
-                child: TextButton(
-                  onPressed: () =>
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.ink),
-                  child: Text(tr('Đổi mật khẩu'), style: kText(18, FontWeight.w400)),
-                ),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-                child: BusyButton(busy: _busy, onPressed: _save, label: tr('Lưu thay đổi')),
+                padding: const EdgeInsets.fromLTRB(pagePadding, 8, pagePadding, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LabeledField(
+                      label: tr('Họ tên'),
+                      child: TextFormField(
+                        controller: _name,
+                        decoration: InputDecoration(hintText: tr('Nguyễn Văn A')),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? tr('Vui lòng nhập họ tên') : null,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    LabeledField(
+                      label: tr('Số điện thoại'),
+                      child: TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          prefixIcon: Padding(
+                            padding: EdgeInsets.only(left: 14, right: 8),
+                            child: RcFlag('vi', size: 22),
+                          ),
+                          prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                        ),
+                        validator: phoneError,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    LabeledField(
+                      label: tr('Địa chỉ (không bắt buộc)'),
+                      child: TextFormField(
+                        controller: _address,
+                        decoration: InputDecoration(hintText: tr('Nơi thuận tiện để giao nhận đồ')),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    LabeledField(
+                      label: 'Email',
+                      child: TextFormField(
+                        initialValue: widget.profile.email,
+                        enabled: false,
+                        decoration: InputDecoration(
+                          helperText: tr('Email dùng để đăng nhập, muốn đổi hãy liên hệ RentMate.'),
+                          helperMaxLines: 2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                      icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                      label: Text(tr('Đổi Mật Khẩu')),
+                    ),
+                    const SizedBox(height: 8),
+                    BusyButton(busy: _busy, onPressed: _save, label: tr('Lưu thay đổi')),
+                  ],
+                ),
               ),
             ],
           ),
@@ -537,12 +485,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
     );
   }
-
-  Widget _card(List<Widget> children) => RcCard(
-    margin: const EdgeInsets.symmetric(horizontal: 12),
-    padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-  );
 }
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -589,50 +531,41 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
+          padding: const EdgeInsets.fromLTRB(pagePadding, 14, pagePadding, 24),
           children: [
-            // Khối trắng chứa ô nhập dạng viên thuốc như "My Information" của mẫu
-            RcCard(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(tr('Tạo mật khẩu mới'), style: kText(19, FontWeight.w400)),
-                  const SizedBox(height: 4),
-                  Text(tr('Nhập mật khẩu mới cho tài khoản của bạn'), style: kBody12Hint),
-                  const SizedBox(height: 18),
-                  LabeledField(
-                    label: tr('Mật khẩu hiện tại'),
-                    child: PasswordField(
-                      controller: _current,
-                      validator: (v) => (v == null || v.isEmpty) ? tr('Vui lòng nhập mật khẩu hiện tại') : null,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  LabeledField(
-                    label: tr('Mật khẩu mới'),
-                    child: PasswordField(
-                      controller: _new,
-                      helper: tr('Ít nhất 6 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt'),
-                      validator: (v) {
-                        if (v == _current.text) return tr('Mật khẩu mới phải khác mật khẩu hiện tại');
-                        return passwordError(v);
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  LabeledField(
-                    label: tr('Nhập lại mật khẩu mới'),
-                    child: PasswordField(
-                      controller: _confirm,
-                      validator: (v) => v != _new.text ? tr('Mật khẩu nhập lại không khớp') : null,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  BusyButton(busy: _busy, onPressed: _save, label: tr('Đổi mật khẩu')),
-                ],
+            Text(tr('Tạo mật khẩu mới'), style: kHead(20, weight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(tr('Nhập mật khẩu mới cho tài khoản của bạn'), style: kBody12Hint),
+            const SizedBox(height: 18),
+            LabeledField(
+              label: tr('Mật khẩu hiện tại'),
+              child: PasswordField(
+                controller: _current,
+                validator: (v) => (v == null || v.isEmpty) ? tr('Vui lòng nhập mật khẩu hiện tại') : null,
               ),
             ),
+            const SizedBox(height: 14),
+            LabeledField(
+              label: tr('Mật khẩu mới'),
+              child: PasswordField(
+                controller: _new,
+                helper: tr('Ít nhất 6 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt'),
+                validator: (v) {
+                  if (v == _current.text) return tr('Mật khẩu mới phải khác mật khẩu hiện tại');
+                  return passwordError(v);
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            LabeledField(
+              label: tr('Nhập lại mật khẩu mới'),
+              child: PasswordField(
+                controller: _confirm,
+                validator: (v) => v != _new.text ? tr('Mật khẩu nhập lại không khớp') : null,
+              ),
+            ),
+            const SizedBox(height: 22),
+            BusyButton(busy: _busy, onPressed: _save, label: tr('Đổi mật khẩu')),
           ],
         ),
       ),

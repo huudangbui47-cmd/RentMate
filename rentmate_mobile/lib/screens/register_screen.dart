@@ -51,7 +51,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  // Mẫu "Register Account": tiêu đề lớn, nhãn đậm trên ô nhập, nút Đăng ký, dòng "Đã có tài khoản ? Đăng nhập".
   @override
   Widget build(BuildContext context) {
     return RcAuthLayout(
@@ -124,11 +123,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(tr('Đã có tài khoản?'), style: kText(14, FontWeight.w300, color: AppColors.muted)),
+                Text(tr('Đã có tài khoản?'), style: kText(14, FontWeight.w400, color: AppColors.muted)),
                 TextButton(
                   onPressed: _loading ? null : () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.ink),
-                  child: Text(tr('Đăng nhập'), style: kText(14, FontWeight.w500)),
+                  child: Text(tr('Đăng nhập'), style: kText(14, FontWeight.w600, color: AppColors.primary)),
                 ),
               ],
             ),

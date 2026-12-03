@@ -12,9 +12,9 @@ namespace RentMate.Service.Interfaces
         // Trang quản trị
         Task<List<CategoryViewModel>> GetAllForManagementAsync();
         Task<List<CategoryOptionViewModel>> GetParentOptionsAsync();
-        Task CreateAsync(CategoryViewModel model, string actorUserId, string ipAddress);
-        Task UpdateAsync(CategoryViewModel model, string actorUserId, string ipAddress);
+        Task CreateAsync(CategoryViewModel model, string? imageUrl, string actorUserId, string ipAddress);
+        Task<string?> UpdateAsync(CategoryViewModel model, string? newImageUrl, string actorUserId, string ipAddress);
         Task SetActiveAsync(int id, bool isActive, string actorUserId, string ipAddress);
-        Task DeleteAsync(int id, string actorUserId, string ipAddress);
+        Task<string?> DeleteAsync(int id, string actorUserId, string ipAddress);
     }
 }

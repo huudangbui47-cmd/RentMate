@@ -4,6 +4,9 @@ namespace RentMate.Service.DTOs.Items
     {
         public string ItemName { get; set; } = string.Empty;
 
+        // Hãng / thương hiệu (không bắt buộc, tối đa 60 ký tự)
+        public string? Brand { get; set; }
+
         public string? Description { get; set; }
 
         public decimal PricePerDay { get; set; }

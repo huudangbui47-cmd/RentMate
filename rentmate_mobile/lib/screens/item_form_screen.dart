@@ -22,6 +22,7 @@ class ItemFormScreen extends StatefulWidget {
 class _ItemFormScreenState extends State<ItemFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item?.name);
+  late final _brand = TextEditingController(text: widget.item?.brand);
   late final _description = TextEditingController(text: widget.item?.description);
   late final _price = TextEditingController(text: widget.item == null ? null : moneyText(widget.item!.pricePerDay));
   late final _deposit = TextEditingController(text: widget.item == null ? null : moneyText(widget.item!.depositAmount));
@@ -107,7 +108,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _description, _price, _deposit, _area, _dealPercent, _dealDays]) {
+    for (final c in [_name, _brand, _description, _price, _deposit, _area, _dealPercent, _dealDays]) {
       c.dispose();
     }
     super.dispose();
@@ -154,6 +155,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       final saved = await ItemService().saveItem(
         id: widget.item?.id,
         name: _name.text.trim(),
+        brand: _brand.text.trim().isEmpty ? null : _brand.text.trim(),
         description: _description.text.trim(),
         pricePerDay: parseMoney(_price.text)!,
         depositAmount: parseMoney(_deposit.text)!,
@@ -207,7 +209,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 16),
                 children: [
                   NoticeBox(
                     editing
@@ -239,6 +241,19 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                             maxLength: 200,
                             decoration: InputDecoration(hintText: tr('Ví dụ: Máy ảnh Sony A7 III'), counterText: ''),
                             validator: (v) => (v == null || v.trim().isEmpty) ? tr('Vui lòng nhập tên đồ') : null,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        LabeledField(
+                          label: tr('Hãng / Thương hiệu (không bắt buộc)'),
+                          child: TextFormField(
+                            controller: _brand,
+                            maxLength: 60,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: InputDecoration(
+                              hintText: tr('Vd. Apple, Sony, Canon, Honda...'),
+                              counterText: '',
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),

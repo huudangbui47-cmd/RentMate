@@ -6,16 +6,6 @@
     var parentOptions = ViewData["ParentOptions"] as List<CategoryOptionViewModel> ?? new();
 }
 
-<div class="page-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <h3>Danh mục</h3>
-        <a asp-action="Create" class="btn btn-primary admin-btn-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            Thêm danh mục
-        </a>
-    </div>
-</div>
-
 <div class="admin-toolbar">
     <div class="admin-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -28,6 +18,12 @@
             <option value="inactive">Ngừng hoạt động</option>
         </select>
     </div>
+    <div class="admin-toolbar-actions">
+        <a asp-action="Create" class="btn btn-primary admin-btn-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Thêm danh mục
+        </a>
+    </div>
 </div>
 
 <div class="card admin-table-card">
@@ -35,6 +31,7 @@
         <table class="table admin-table" data-client-table="categories">
             <thead>
                 <tr>
+                    <th style="width: 72px">Ảnh</th>
                     <th>Tên danh mục</th>
                     <th>Mô tả</th>
                     <th class="text-center">Số đồ</th>
@@ -45,17 +42,23 @@
             <tbody>
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="5" class="text-center text-muted py-4">Chưa có danh mục.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">Chưa có danh mục.</td></tr>
                 }
                 @foreach (var item in Model)
                 {
                     bool isChild = item.ParentCategoryId != null;
                     <tr data-search="@item.CategoryName @item.ParentCategoryName @item.Description" data-status="@(item.IsActive ? "active" : "inactive")">
                         <td>
-                            @if (CategoryIconOption.LabelOf(item.Icon) is string iconLabel)
+                            @if (item.ImageUrl != null)
                             {
-                                <span class="me-1" title="@iconLabel">@iconLabel.Split(' ')[0]</span>
+                                <img src="@item.ImageUrl" alt="@item.CategoryName" class="rm-category-thumb" loading="lazy" />
                             }
+                            else
+                            {
+                                <span class="rm-category-thumb rm-category-thumb-empty" title="Chưa có ảnh: app dùng ảnh món đồ đầu tiên">—</span>
+                            }
+                        </td>
+                        <td>
                             @if (isChild)
                             {
                                 <span class="rm-category-child">@item.CategoryName</span>
@@ -90,7 +93,7 @@
                                         RowVersion = item.RowVersion,
                                         CategoryName = item.CategoryName,
                                         Description = item.Description,
-                                        Icon = item.Icon,
+                                        ImageUrl = item.ImageUrl,
                                         ParentCategoryId = item.ParentCategoryId
                                     });
                                     string toggleTitle = item.IsActive ? "Ngừng hoạt động danh mục" : "Mở lại hoạt động danh mục";
@@ -160,7 +163,7 @@
 <div class="modal fade" id="categoryEditModal" tabindex="-1" aria-labelledby="categoryEditModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form asp-action="Edit" method="post" data-edit-form>
+            <form asp-action="Edit" method="post" enctype="multipart/form-data" data-edit-form>
                 <div class="modal-header">
                     <h5 class="modal-title" id="categoryEditModalLabel">Sửa danh mục</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -187,14 +190,16 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="categoryEditIcon" class="form-label">Icon trên app</label>
-                        <select id="categoryEditIcon" name="Icon" class="form-select">
-                            <option value="">Tự đoán theo tên danh mục</option>
-                            @foreach (var option in CategoryIconOption.All)
-                            {
-                                <option value="@option.Key">@option.Label</option>
-                            }
-                        </select>
+                        <label for="categoryEditImage" class="form-label">Ảnh đại diện</label>
+                        <div class="d-flex align-items-center gap-3">
+                            <img id="categoryEditPreview" alt="" class="rm-category-thumb d-none" />
+                            <input type="file" id="categoryEditImage" name="image" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        </div>
+                        <div class="form-check mt-2 d-none" id="categoryEditRemoveWrap">
+                            <input type="checkbox" class="form-check-input" id="categoryEditRemove" name="RemoveImage" value="true" />
+                            <label class="form-check-label" for="categoryEditRemove">Xóa ảnh hiện tại</label>
+                        </div>
+                        <div class="form-text">Chọn ảnh mới để thay. Nên dùng ảnh vuông, nền trắng hoặc trong suốt, tối đa 5MB.</div>
                     </div>
 
                     <div class="mb-2">
@@ -212,3 +217,25 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Modal sửa: hiện ảnh đại diện hiện tại (nếu có) và ô "Xóa ảnh hiện tại"
+        document.querySelectorAll('[data-edit-modal="#categoryEditModal"]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const values = JSON.parse(button.dataset.editValues || '{}');
+                const preview = document.getElementById('categoryEditPreview');
+                const removeWrap = document.getElementById('categoryEditRemoveWrap');
+                if (values.ImageUrl) {
+                    preview.src = values.ImageUrl;
+                    preview.classList.remove('d-none');
+                    removeWrap.classList.remove('d-none');
+                } else {
+                    preview.removeAttribute('src');
+                    preview.classList.add('d-none');
+                    removeWrap.classList.add('d-none');
+                }
+            });
+        });
+    </script>
+}

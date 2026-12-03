@@ -71,14 +71,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               Text(tr('Thành viên từ {0}', [fmtDate(profile.createdAt)]), textAlign: TextAlign.center, style: kSub12),
               const SizedBox(height: 16),
               RcCard(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
+                margin: const EdgeInsets.symmetric(horizontal: pagePadding),
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       tr('Đồ đang cho thuê ({0})', [items.length]),
-                      style: kText(13, FontWeight.w300, color: AppColors.muted),
+                      style: kText(13.5, FontWeight.w500, color: AppColors.muted),
                     ),
                     if (items.isEmpty)
                       Padding(

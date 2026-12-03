@@ -170,7 +170,7 @@ namespace RentMate.Api.Controllers
                 DeleteFiles(savedUrls);
                 return Forbid();
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
                 DeleteFiles(savedUrls);
                 return BadRequest(ex.Message);

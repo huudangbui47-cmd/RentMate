@@ -16,10 +16,12 @@
     </div>
 </div>
 
-<div class="alert alert-light border mb-3">
-    <strong>Nạp tiền:</strong> mở sao kê tài khoản RentMate, thấy giao dịch có <em>đúng số tiền</em> và nội dung chứa <em>mã nạp</em> thì bấm <strong>Duyệt</strong>.
-    <br />
-    <strong>Rút tiền:</strong> chuyển khoản đúng số tiền tới tài khoản của khách bên dưới, xong mới bấm <strong>Đã chuyển</strong>.
+<div class="sq-callout">
+    <i class="ti ti-info-circle sq-callout-icon" aria-hidden="true"></i>
+    <div>
+        <div><strong>Nạp tiền:</strong> mở sao kê tài khoản RentMate, thấy giao dịch có <em>đúng số tiền</em> và nội dung chứa <em>mã nạp</em> thì bấm <strong>Duyệt</strong>.</div>
+        <div><strong>Rút tiền:</strong> chuyển khoản đúng số tiền tới tài khoản của khách bên dưới, xong mới bấm <strong>Đã chuyển</strong>.</div>
+    </div>
 </div>
 
 <form method="get" asp-action="Index" class="admin-toolbar">
@@ -28,12 +30,12 @@
         <input asp-for="SearchTerm" name="searchTerm" class="form-control" placeholder="Tìm mã nạp, tên hoặc email khách..." autocomplete="off" />
     </div>
     <div class="admin-filterbar">
-        <select name="type" class="form-select">
+        <select name="type" class="form-select" onchange="this.form.submit()">
             <option value="">Nạp và rút</option>
             <option value="@WalletTransactionType.Deposit" selected="@(Model.Type == WalletTransactionType.Deposit)">Nạp tiền</option>
             <option value="@WalletTransactionType.Withdraw" selected="@(Model.Type == WalletTransactionType.Withdraw)">Rút tiền</option>
         </select>
-        <select name="status" class="form-select" onchange="this.form.all.value = this.value === '' ? 'true' : 'false'">
+        <select name="status" class="form-select" onchange="this.form.all.value = this.value === '' ? 'true' : 'false'; this.form.submit();">
             <option value="" selected="@(Model.Status == null)">Tất cả trạng thái</option>
             <option value="@WalletTransactionStatus.Pending" selected="@(Model.Status == WalletTransactionStatus.Pending)">Chờ xử lý</option>
             <option value="@WalletTransactionStatus.Completed" selected="@(Model.Status == WalletTransactionStatus.Completed)">Đã xử lý</option>

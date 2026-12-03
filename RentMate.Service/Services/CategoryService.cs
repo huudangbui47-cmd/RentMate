@@ -34,7 +34,7 @@ namespace RentMate.Service.Services
                     CategoryName = c.CategoryName,
                     Description = c.Description,
                     IsActive = c.IsActive,
-                    Icon = c.Icon,
+                    ImageUrl = c.ImageUrl,
                     ParentCategoryId = c.ParentCategoryId
                 })
                 .ToListAsync();
@@ -61,7 +61,7 @@ namespace RentMate.Service.Services
                     CategoryName = c.CategoryName,
                     Description = c.Description,
                     IsActive = c.IsActive,
-                    Icon = c.Icon,
+                    ImageUrl = c.ImageUrl,
                     ParentCategoryId = c.ParentCategoryId
                 })
                 .FirstOrDefaultAsync();
@@ -83,7 +83,7 @@ namespace RentMate.Service.Services
                     CategoryName = c.CategoryName,
                     Description = c.Description,
                     IsActive = c.IsActive,
-                    Icon = c.Icon,
+                    ImageUrl = c.ImageUrl,
                     ParentCategoryId = c.ParentCategoryId,
                     ParentCategoryName = c.ParentCategory != null ? c.ParentCategory.CategoryName : null,
                     ChildCount = c.Children.Count,
@@ -116,7 +116,8 @@ namespace RentMate.Service.Services
                 .ToListAsync();
         }
 
-        public async Task CreateAsync(CategoryViewModel model, string actorUserId, string ipAddress)
+        // imageUrl: ảnh đại diện controller vừa lưu (null nếu không chọn ảnh)
+        public async Task CreateAsync(CategoryViewModel model, string? imageUrl, string actorUserId, string ipAddress)
         {
             if (string.IsNullOrWhiteSpace(model.CategoryName))
                 throw new InvalidOperationException("Tên danh mục không được để trống.");
@@ -133,7 +134,7 @@ namespace RentMate.Service.Services
             var category = new Category
             {
                 CategoryName = name,
-                Icon = ValidIcon(model.Icon),
+                ImageUrl = imageUrl,
                 Description = string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim(),
                 IsActive = model.IsActive,
                 ParentCategoryId = parent?.Id
@@ -155,7 +156,9 @@ namespace RentMate.Service.Services
             await _unitOfWork.SaveChangesAsync();
         }
 
-        public async Task UpdateAsync(CategoryViewModel model, string actorUserId, string ipAddress)
+        // newImageUrl: ảnh mới controller vừa lưu (null = giữ ảnh cũ, hoặc xóa nếu model.RemoveImage).
+        // Trả về đường dẫn ảnh cũ không còn dùng để controller xóa file sau khi lưu thành công.
+        public async Task<string?> UpdateAsync(CategoryViewModel model, string? newImageUrl, string actorUserId, string ipAddress)
         {
             var category = await _unitOfWork.Categories.GetByIdAsync(model.Id);
 
@@ -188,10 +191,10 @@ namespace RentMate.Service.Services
             if (category.Description != description)
                 changes.Add("Thay đổi mô tả.");
 
-            string? icon = ValidIcon(model.Icon);
+            string? imageUrl = newImageUrl ?? (model.RemoveImage ? null : category.ImageUrl);
 
-            if (category.Icon != icon)
-                changes.Add($"Đổi icon thành {CategoryIconOption.LabelOf(icon) ?? "tự đoán theo tên"}.");
+            if (category.ImageUrl != imageUrl)
+                changes.Add(imageUrl == null ? "Xóa ảnh đại diện." : "Đổi ảnh đại diện.");
 
             if (category.ParentCategoryId != parent?.Id)
             {
@@ -200,15 +203,16 @@ namespace RentMate.Service.Services
             }
 
             if (changes.Count == 0)
-                return;
+                return null;
 
+            string? oldImageUrl = category.ImageUrl != imageUrl ? category.ImageUrl : null;
             string oldName = category.CategoryName;
 
             if (oldName != name)
                 await AddTextIfMissingAsync(name);
 
             category.CategoryName = name;
-            category.Icon = icon;
+            category.ImageUrl = imageUrl;
             category.Description = description;
             category.ParentCategoryId = parent?.Id;
 
@@ -229,6 +233,8 @@ namespace RentMate.Service.Services
                 // Người khác lưu đúng lúc giữa bước kiểm tra và bước lưu
                 throw new InvalidOperationException(CategoryConcurrencyMessage);
             }
+
+            return oldImageUrl;
         }
 
         // Tên danh mục thành câu cần dịch ở trang "Ngôn ngữ" để app hiện đúng ngôn ngữ người dùng chọn.
@@ -307,7 +313,8 @@ namespace RentMate.Service.Services
             await _unitOfWork.SaveChangesAsync();
         }
 
-        public async Task DeleteAsync(int id, string actorUserId, string ipAddress)
+        // Trả về ảnh đại diện (nếu có) để controller xóa file sau khi xóa dòng trong database
+        public async Task<string?> DeleteAsync(int id, string actorUserId, string ipAddress)
         {
             var category = await _unitOfWork.Categories.GetByIdAsync(id);
 
@@ -339,6 +346,8 @@ namespace RentMate.Service.Services
                 actorUserId);
 
             await _unitOfWork.SaveChangesAsync();
+
+            return category.ImageUrl;
         }
 
         // Kiểm tra danh mục cha được chọn: phải tồn tại, phải là danh mục cấp 1,
@@ -383,18 +392,6 @@ namespace RentMate.Service.Services
                 throw new InvalidOperationException(parentId == null
                     ? "Tên danh mục đã tồn tại."
                     : "Danh mục cha này đã có danh mục con trùng tên.");
-        }
-
-        // Chỉ nhận icon có trong danh sách; để trống thì app tự đoán theo tên danh mục
-        private static string? ValidIcon(string? icon)
-        {
-            if (string.IsNullOrWhiteSpace(icon))
-                return null;
-
-            if (CategoryIconOption.All.All(o => o.Key != icon))
-                throw new InvalidOperationException("Icon không hợp lệ.");
-
-            return icon;
         }
 
         private async Task<string> GetParentNameAsync(int? parentId)

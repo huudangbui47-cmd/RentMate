@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RentMate.Core.Enums;
 using RentMate.Core.Interfaces.Persistence;
 using RentMate.Core.Models;
 using RentMate.Core.ViewModels;
@@ -26,12 +27,14 @@ namespace RentMate.Service.Services
         {
             return await _unitOfWork.Banners
                 .BuildQuery(b => b.IsActive)
-                .OrderBy(b => b.SortOrder)
+                .OrderBy(b => b.Placement)
+                .ThenBy(b => b.SortOrder)
                 .ThenBy(b => b.Id)
                 .Select(b => new BannerDto
                 {
                     BannerId = b.Id,
-                    ImageUrl = b.ImageUrl
+                    ImageUrl = b.ImageUrl,
+                    Placement = b.Placement.ToString()
                 })
                 .ToListAsync();
         }
@@ -44,12 +47,14 @@ namespace RentMate.Service.Services
         {
             return await _unitOfWork.Banners
                 .BuildQuery(b => true)
-                .OrderBy(b => b.SortOrder)
+                .OrderBy(b => b.Placement)
+                .ThenBy(b => b.SortOrder)
                 .ThenBy(b => b.Id)
                 .Select(b => new BannerViewModel
                 {
                     Id = b.Id,
                     ImageUrl = b.ImageUrl,
+                    Placement = b.Placement,
                     Title = b.Title,
                     SortOrder = b.SortOrder,
                     IsActive = b.IsActive,
@@ -58,11 +63,14 @@ namespace RentMate.Service.Services
                 .ToListAsync();
         }
 
-        // Ảnh mới đứng cuối danh sách
-        public async Task CreateAsync(string imageUrl, string? title, string actorUserId, string ipAddress)
+        // Ảnh mới đứng cuối danh sách của vị trí đó
+        public async Task CreateAsync(string imageUrl, string? title, BannerPlacement placement, string actorUserId, string ipAddress)
         {
             if (string.IsNullOrWhiteSpace(imageUrl))
                 throw new InvalidOperationException("Vui lòng chọn ảnh banner.");
+
+            if (!Enum.IsDefined(typeof(BannerPlacement), placement))
+                throw new InvalidOperationException("Vị trí hiển thị không hợp lệ.");
 
             string? cleanTitle = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
 
@@ -70,13 +78,14 @@ namespace RentMate.Service.Services
                 throw new InvalidOperationException("Ghi chú tối đa 100 ký tự.");
 
             int lastOrder = await _unitOfWork.Banners
-                .BuildQuery(b => true)
+                .BuildQuery(b => b.Placement == placement)
                 .Select(b => (int?)b.SortOrder)
                 .MaxAsync() ?? 0;
 
             var banner = new Banner
             {
                 ImageUrl = imageUrl,
+                Placement = placement,
                 Title = cleanTitle,
                 SortOrder = lastOrder + 1,
                 IsActive = true
@@ -84,11 +93,12 @@ namespace RentMate.Service.Services
 
             await _unitOfWork.Banners.AddAsync(banner);
 
+            string placeLabel = placement == BannerPlacement.OurBlog ? "Our Blog" : "trang chủ";
             await _auditLogService.RecordAsync(
                 "CreateBanner",
                 "Banner",
                 null,
-                cleanTitle == null ? "Thêm banner trang chủ" : $"Thêm banner trang chủ: {cleanTitle}",
+                cleanTitle == null ? $"Thêm banner {placeLabel}" : $"Thêm banner {placeLabel}: {cleanTitle}",
                 ipAddress,
                 actorUserId);
 
@@ -123,7 +133,7 @@ namespace RentMate.Service.Services
                 ?? throw new InvalidOperationException("Banner không tồn tại.");
 
             var ordered = await _unitOfWork.Banners
-                .BuildQuery(b => true)
+                .BuildQuery(b => b.Placement == banner.Placement)
                 .OrderBy(b => b.SortOrder)
                 .ThenBy(b => b.Id)
                 .Select(b => b.Id)

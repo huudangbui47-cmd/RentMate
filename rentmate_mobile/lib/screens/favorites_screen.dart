@@ -5,6 +5,7 @@ import '../services/favorite_service.dart';
 import '../services/item_service.dart';
 import '../theme.dart';
 import '../widgets/kit.dart';
+import '../widgets/ubi.dart';
 import '../widgets/ui.dart';
 import 'item_detail_screen.dart';
 
@@ -48,7 +49,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 onRefresh: _reload,
                 child: list.isEmpty
                     ? ListView(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(pagePadding),
                         children: [
                           RcCard(
                             child: EmptyView(
@@ -59,16 +60,21 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           ),
                         ],
                       )
-                    : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          mainAxisExtent: 250,
-                        ),
-                        itemCount: list.length,
-                        itemBuilder: (_, i) => _card(list[i]),
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 28),
+                        children: [
+                          for (var i = 0; i < list.length; i += 2) ...[
+                            if (i > 0) const SizedBox(height: 18),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: _card(list[i])),
+                                const SizedBox(width: 12),
+                                Expanded(child: i + 1 < list.length ? _card(list[i + 1]) : const SizedBox()),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
               );
             },
@@ -78,46 +84,5 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     );
   }
 
-  Widget _card(Item item) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(24),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _open(item),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  RcSquareImage(url: item.imageUrl, categoryName: item.categoryName, radius: 10, inset: 0),
-                  Positioned(top: -2, right: -2, child: FavoriteHeart(itemId: item.id)),
-                  if (item.hasDeal)
-                    Positioned(left: 0, bottom: 0, child: RcTag(tr('-{0}%', [item.discountPercent]), dark: true)),
-                ],
-              ),
-              const Spacer(),
-              Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: kText(15, FontWeight.w400, lh: 20)),
-              const SizedBox(height: 2),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: formatVnd(item.pricePerDay), style: kText(15, FontWeight.w600, lh: 20)),
-                    TextSpan(
-                      text: tr('/ngày'),
-                      style: kText(11, FontWeight.w300, color: AppColors.muted),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _card(Item item) => UbiProductCard(item: item, onTap: () => _open(item));
 }

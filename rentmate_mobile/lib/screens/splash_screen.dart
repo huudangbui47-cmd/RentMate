@@ -3,15 +3,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
 import '../services/auth_service.dart';
+import '../services/banner_service.dart';
 import '../services/config_service.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
-import 'login_screen.dart';
 import 'main_shell.dart';
 import 'onboarding_screen.dart';
 
-/// Màn chào (mẫu "Splash Screen"): logo + chữ RENTMATE giữa màn hình trắng.
-/// Trong lúc hiện, tải ngôn ngữ và cài đặt hệ thống (mất mạng thì dùng bản đã lưu).
+/// Màn chào nền trắng tinh chuẩn Carvo: logo cam nổi bật + chữ RENTMATE.
+/// Tải trước ngôn ngữ, cấu hình hệ thống và banner động của quản trị viên.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -27,23 +27,22 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _start() async {
-    // Hiện logo ít nhất 1 giây cho khỏi chớp
     final results = await Future.wait([
       loadLanguage(),
       AppConfig.load(),
+      BannerCenter.load(),
       AuthService().getUserId(),
       SharedPreferences.getInstance(),
-      Future.delayed(const Duration(milliseconds: 1000)),
+      Future.delayed(const Duration(milliseconds: 900)),
     ]);
     if (!mounted) return;
-    final userId = results[2] as String?;
-    final prefs = results[3] as SharedPreferences;
+    final userId = results[3] as String?;
+    final prefs = results[4] as SharedPreferences;
 
-    // Kiểm tra userId (lưu cùng token khi đăng nhập): phiên cũ chưa có userId sẽ phải đăng nhập lại.
     final Widget next = userId != null
         ? const MainShell()
         : (prefs.getBool(onboardingDoneKey) ?? false)
-        ? const LoginScreen()
+        ? const MainShell(guest: true)
         : const OnboardingScreen();
 
     Navigator.of(context).pushReplacement(
@@ -57,17 +56,17 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: AppColors.background,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppLogo(size: 84),
-            SizedBox(height: 28),
+            const AppLogo(size: 84),
+            const SizedBox(height: 26),
             Text(
-              'RENTMATE',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 5, color: AppColors.ink),
+              appName.toUpperCase(),
+              style: kHead(24, weight: FontWeight.w700, color: AppColors.ink).copyWith(letterSpacing: 5),
             ),
           ],
         ),

@@ -76,7 +76,17 @@ namespace RentMate.AdminSite.Infrastructure.Storage
 
             if (result.Error != null || result.SecureUrl == null)
             {
-                throw new InvalidOperationException("Không tải được ảnh lên Cloudinary: " + result.Error?.Message);
+                _logger.LogError("Cloudinary từ chối tải ảnh: {Error}", result.Error?.Message);
+
+                // Sai khóa (api_secret / chữ ký) là lỗi cấu hình máy chủ, người dùng không tự sửa được
+                string? error = result.Error?.Message;
+                bool badConfig = error != null && (error.Contains("Signature", StringComparison.OrdinalIgnoreCase)
+                    || error.Contains("api_secret", StringComparison.OrdinalIgnoreCase)
+                    || error.Contains("api_key", StringComparison.OrdinalIgnoreCase));
+
+                throw new InvalidOperationException(badConfig
+                    ? "Không tải được ảnh: cấu hình Cloudinary (ApiKey/ApiSecret) trên máy chủ không đúng. Vui lòng báo người quản trị hệ thống."
+                    : "Không tải được ảnh lên, vui lòng thử lại sau.");
             }
 
             return result.SecureUrl.ToString();

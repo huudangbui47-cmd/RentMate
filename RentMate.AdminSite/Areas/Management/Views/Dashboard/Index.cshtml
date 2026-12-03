@@ -4,18 +4,22 @@
 @{
     ViewData["Title"] = "Tổng quan";
 
-    // Lời chào theo giờ + tên gọi (chữ cuối của họ tên), như "Good Morning, Jacob" của mẫu
-    string fullName = User.Identity?.Name ?? "";
-    string givenName = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
-    int hour = DateTime.Now.Hour;
-    string greeting = hour < 11 ? "Chào buổi sáng" : hour < 14 ? "Chào buổi trưa" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
-
-    // Dải chia theo danh mục: 3 danh mục nhiều đồ nhất, phần còn lại gộp "Khác"
+    // Phân bố đồ cho thuê theo danh mục: lấy 4 danh mục nhiều đồ nhất + gộp phần còn lại vào "Khác"
     var categories = Model.CategoryStats.Where(c => c.ItemCount > 0).OrderByDescending(c => c.ItemCount).ToList();
-    var segments = categories.Take(3).Select(c => (Name: c.CategoryName, Count: c.ItemCount)).ToList();
-    int otherCount = categories.Skip(3).Sum(c => c.ItemCount);
-    if (otherCount > 0) segments.Add(("Khác", otherCount));
-    int segmentTotal = Math.Max(1, segments.Sum(s => s.Count));
+    var donutItems = categories.Take(4).Select(c => (Name: c.CategoryName, Count: c.ItemCount)).ToList();
+    int otherCount = categories.Skip(4).Sum(c => c.ItemCount);
+    if (otherCount > 0) donutItems.Add(("Khác", otherCount));
+    int donutTotal = Math.Max(1, donutItems.Sum(s => s.Count));
+    string[] donutColors = { "#0f766e", "#fbbf24", "#2563eb", "#ec4899", "#94a3b8" };
+
+    string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "RM";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? (parts[0][..1] + parts[^1][..1]).ToUpperInvariant()
+            : name[..Math.Min(2, name.Length)].ToUpperInvariant();
+    }
 
     string RentalBadge(RentalStatus status) => status switch
     {
@@ -28,98 +32,107 @@
     };
 }
 
-<div class="row g-4">
+@* Hàng 1: 4 thẻ KPI chuẩn Souqly *@
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <a class="sq-kpi" asp-controller="Customer" asp-action="Index">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico teal"><i class="ti ti-users"></i></span>
+                <span class="sq-kpi-label">Tổng người dùng</span>
+                <i class="ti ti-arrow-up-right sq-kpi-arrow"></i>
+            </div>
+            <div class="sq-kpi-val">@Model.TotalUsers.ToString("N0")</div>
+            <div class="sq-kpi-foot">
+                <span class="sq-trend teal">Khách hàng</span>
+                <span>đang tham gia app</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a class="sq-kpi" asp-controller="Item" asp-action="Index" asp-route-status="@(Model.PendingApprovalItems > 0 ? (ItemStatus?)ItemStatus.PendingApproval : null)">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico blue"><i class="ti ti-package"></i></span>
+                <span class="sq-kpi-label">Đồ cho thuê</span>
+                <i class="ti ti-arrow-up-right sq-kpi-arrow"></i>
+            </div>
+            <div class="sq-kpi-val">@Model.TotalItems.ToString("N0")</div>
+            <div class="sq-kpi-foot">
+                @if (Model.PendingApprovalItems > 0)
+                {
+                    <span class="sq-trend warn">@Model.PendingApprovalItems chờ duyệt</span>
+                }
+                else
+                {
+                    <span class="sq-trend up">@Model.AvailableItems sẵn sàng</span>
+                }
+                <span>@Model.AvailableItems đang mở thuê</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a class="sq-kpi" asp-controller="Rental" asp-action="Index" asp-route-status="@(Model.OverdueRentals > 0 ? (RentalStatus?)RentalStatus.Overdue : (Model.PendingRentals > 0 ? (RentalStatus?)RentalStatus.Pending : null))">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico amber"><i class="ti ti-shopping-cart"></i></span>
+                <span class="sq-kpi-label">Đơn đang hoạt động</span>
+                <i class="ti ti-arrow-up-right sq-kpi-arrow"></i>
+            </div>
+            <div class="sq-kpi-val">@Model.ActiveRentals.ToString("N0")</div>
+            <div class="sq-kpi-foot">
+                @if (Model.OverdueRentals > 0)
+                {
+                    <span class="sq-trend danger">@Model.OverdueRentals quá hạn</span>
+                }
+                else if (Model.PendingRentals > 0)
+                {
+                    <span class="sq-trend warn">@Model.PendingRentals chờ duyệt</span>
+                }
+                else
+                {
+                    <span class="sq-trend up">Ổn định</span>
+                }
+                <span>@Model.PendingRentals chờ chủ duyệt</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a class="sq-kpi" asp-controller="Payment" asp-action="Index">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico green"><i class="ti ti-trending-up"></i></span>
+                <span class="sq-kpi-label">Doanh thu nền tảng</span>
+                <i class="ti ti-arrow-up-right sq-kpi-arrow"></i>
+            </div>
+            <div class="sq-kpi-val">@Model.TotalRevenue.ToString("N0")<span class="fs-4 fw-semibold ms-1">đ</span></div>
+            <div class="sq-kpi-foot">
+                <span class="sq-trend up">Phí 5%</span>
+                <span>Tổng đơn: @Model.TotalRentalValue.ToString("N0") đ</span>
+            </div>
+        </a>
+    </div>
+</div>
+
+@* Hàng 2: Biểu đồ doanh thu Deep Teal (8 cột) + Đơn thuê mới nhất (4 cột) *@
+<div class="row g-4 mb-4">
     <div class="col-xl-8">
-        <div class="page-heading rm-hello d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <h3>@greeting@(givenName != "" ? ", " + givenName : "")</h3>
-                <p>
-                    Hôm nay có <strong>@Model.PendingRentals</strong> đơn thuê và
-                    <strong>@Model.PendingApprovalItems</strong> món đồ đang chờ duyệt.
-                </p>
-            </div>
-            <ul class="rm-checks">
-                <li><i class="ti ti-circle-check-filled"></i>@Model.TotalUsers người dùng</li>
-                <li><i class="ti ti-circle-check-filled"></i>@Model.AvailableItems đồ sẵn sàng cho thuê</li>
-                <li><i class="ti ti-circle-check-filled"></i>@Model.ActiveRentals đơn đang hoạt động</li>
-            </ul>
-        </div>
-
-        @if (segments.Count > 0)
-        {
-            <div class="mb-4">
-                <div class="rm-segments">
-                    @foreach (var segment in segments)
-                    {
-                        double width = segment.Count * 100.0 / segmentTotal;
-                        <div class="rm-segment" style="flex: @width.ToString(System.Globalization.CultureInfo.InvariantCulture) 1 0" title="@segment.Name: @segment.Count đồ">
-                            @if (width >= 12) { <span>@segment.Count đồ</span> }
-                        </div>
-                    }
-                </div>
-                <div class="rm-legend">
-                    @foreach (var segment in segments)
-                    {
-                        <span>@segment.Name (@segment.Count)</span>
-                    }
-                </div>
-            </div>
-        }
-
-        <div class="row g-3 mb-3">
-            <div class="col-6 col-md-3">
-                <a class="rm-stat" asp-controller="Customer" asp-action="Index">
-                    <div class="rm-stat-head"><i class="ti ti-users"></i>Người dùng<i class="ti ti-chevron-right"></i></div>
-                    <div class="rm-stat-foot">
-                        <span class="rm-stat-value">@Model.TotalUsers</span>
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a class="rm-stat" asp-controller="Item" asp-action="Index" asp-route-status="@(Model.PendingApprovalItems > 0 ? (ItemStatus?)ItemStatus.PendingApproval : null)">
-                    <div class="rm-stat-head"><i class="ti ti-package"></i>Đồ cho thuê<i class="ti ti-chevron-right"></i></div>
-                    <div class="rm-stat-foot">
-                        <span class="rm-stat-value">@Model.TotalItems</span>
-                        @if (Model.PendingApprovalItems > 0)
-                        {
-                            <span class="rm-pill">@Model.PendingApprovalItems chờ duyệt</span>
-                        }
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a class="rm-stat" asp-controller="Rental" asp-action="Index" asp-route-status="@(Model.PendingRentals > 0 ? (RentalStatus?)RentalStatus.Pending : null)">
-                    <div class="rm-stat-head"><i class="ti ti-receipt"></i>Đơn hoạt động<i class="ti ti-chevron-right"></i></div>
-                    <div class="rm-stat-foot">
-                        <span class="rm-stat-value">@Model.ActiveRentals</span>
-                        @if (Model.PendingRentals > 0)
-                        {
-                            <span class="rm-pill">@Model.PendingRentals chờ duyệt</span>
-                        }
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a class="rm-stat" asp-controller="Rental" asp-action="Index" asp-route-status="@RentalStatus.Overdue">
-                    <div class="rm-stat-head"><i class="ti ti-alert-triangle"></i>Quá hạn trả<i class="ti ti-chevron-right"></i></div>
-                    <div class="rm-stat-foot">
-                        <span class="rm-stat-value">@Model.OverdueRentals</span>
-                        <span class="rm-pill @(Model.OverdueRentals > 0 ? "" : "rm-pill-blue")">@(Model.OverdueRentals > 0 ? "Cần xử lý" : "Ổn")</span>
-                    </div>
-                </a>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-start">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
                     <h4>Doanh thu theo tháng</h4>
-                    <small>Phí nền tảng trên tiền thuê, tính theo tháng đơn thuê hoàn tất</small>
+                    <small>Phí nền tảng thu từ các đơn thuê đã hoàn tất</small>
                 </div>
-                <a asp-controller="Payment" asp-action="Index" class="rm-link-arrow" title="Xem thanh toán"><i class="ti ti-chevron-right"></i></a>
+                <a asp-controller="Payment" asp-action="Index" class="sq-link-more">
+                    Xem thanh toán <i class="ti ti-chevron-right"></i>
+                </a>
             </div>
-            <div class="card-body pt-2">
-                <div style="height:300px">
+            <div class="card-body">
+                <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+                    <span class="fs-1 fw-bold" style="color:var(--sq-ink);letter-spacing:-.03em">@Model.TotalRevenue.ToString("N0") đ</span>
+                    <span class="sq-trend up">Phí nền tảng 5%</span>
+                    <span class="small text-muted">trên @Model.TotalRentalValue.ToString("N0") đ tổng giá trị thuê</span>
+                </div>
+                <div style="height:290px">
                     <canvas id="revenueChart"></canvas>
                 </div>
             </div>
@@ -127,96 +140,138 @@
     </div>
 
     <div class="col-xl-4">
-        <div class="rm-feature">
-            <div class="rm-feature-title">Đồ được thuê nhiều nhất</div>
-            <div class="rm-feature-sub">Xếp theo số lượt thuê</div>
-
-            @if (Model.TopItems.Any())
-            {
-                <ul class="rm-feature-list">
-                    @{ int rank = 0; }
-                    @foreach (var item in Model.TopItems)
-                    {
-                        rank++;
-                        <li>
-                            <span class="rm-rank">@rank</span>
-                            <span class="flex-grow-1 min-w-0">
-                                <span class="d-block text-truncate fw-medium">@item.ItemName</span>
-                                <small class="text-truncate d-block" style="color:#6b6b6b">@item.OwnerName</small>
-                            </span>
-                            <span class="text-nowrap">@item.RentalCount lượt</span>
-                        </li>
-                    }
-                </ul>
-            }
-            else
-            {
-                <p class="mt-3 mb-4" style="color:#6b6b6b">Chưa có dữ liệu thuê.</p>
-            }
-
-            <div class="rm-feature-top mt-4">
-                <small>Doanh thu RentMate (phí nền tảng)</small>
-                <div class="d-flex justify-content-between align-items-end gap-3 mt-1">
-                    <strong class="rm-feature-number">@Model.TotalRevenue.ToString("N0") đ</strong>
-                    <div class="text-end">
-                        <strong>@Model.TotalRentalValue.ToString("N0") đ</strong>
-                        <small>Giá trị đơn đã hoàn tất</small>
-                    </div>
+        <div class="card h-100 d-flex flex-column">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <h4>Đơn thuê mới nhất</h4>
+                    <small>5 đơn vừa được tạo trên app</small>
                 </div>
-                <a asp-controller="Rental" asp-action="Index" class="btn btn-primary w-100 mt-3">
-                    Xem đơn thuê <i class="ti ti-arrow-right ms-1"></i>
+                <a asp-controller="Rental" asp-action="Index" class="sq-link-more">
+                    Tất cả <i class="ti ti-chevron-right"></i>
+                </a>
+            </div>
+            <div class="flex-grow-1">
+                @if (Model.LatestRentals.Any())
+                {
+                    <ul class="sq-feed">
+                        @{ int idx = 0; }
+                        @foreach (var rental in Model.LatestRentals)
+                        {
+                            string colorClass = $"c{idx % 5}";
+                            idx++;
+                            <li>
+                                <a asp-controller="Rental" asp-action="Details" asp-route-id="@rental.Id" class="sq-feed-item">
+                                    <span class="sq-initials @colorClass">@Initials(rental.RenterName)</span>
+                                    <span class="sq-feed-main">
+                                        <span class="sq-feed-title d-block">@rental.ItemName</span>
+                                        <span class="sq-feed-sub d-block">@rental.RenterName · #@rental.Id</span>
+                                    </span>
+                                    <span class="sq-feed-end">
+                                        <span class="sq-feed-money d-block">+@rental.TotalPrice.ToString("N0") đ</span>
+                                        <span class="admin-badge @RentalBadge(rental.Status) mt-1">@rental.StatusText</span>
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="p-4 text-center text-muted small">Chưa có đơn thuê nào.</div>
+                }
+            </div>
+            <div class="card-footer text-center py-2">
+                <a asp-controller="Rental" asp-action="Index" class="sq-link-more">
+                    Xem tất cả đơn thuê <i class="ti ti-chevron-right"></i>
                 </a>
             </div>
         </div>
     </div>
 </div>
 
-<div class="card mt-4">
-    <div class="card-header d-flex justify-content-between align-items-start">
-        <div>
-            <h4>Đơn thuê mới nhất</h4>
-            <small>5 đơn vừa được tạo trên app</small>
+@* Hàng 3: Đồ thuê nhiều nhất (7 cột) + Donut phân bố danh mục (5 cột) *@
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <h4>Đồ được thuê nhiều nhất</h4>
+                    <small>Xếp hạng theo số lượt thuê thực tế</small>
+                </div>
+                <a asp-controller="Item" asp-action="Index" class="sq-link-more">
+                    Xem kho đồ <i class="ti ti-chevron-right"></i>
+                </a>
+            </div>
+            @if (Model.TopItems.Any())
+            {
+                <div>
+                    @{ int rank = 0; }
+                    @foreach (var item in Model.TopItems)
+                    {
+                        rank++;
+                        <div class="sq-top-item">
+                            <span class="sq-top-rank">#@rank</span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="fw-semibold text-truncate" style="color:var(--sq-ink)">@item.ItemName</div>
+                                <div class="small text-muted text-truncate">Chủ đồ: @item.OwnerName</div>
+                            </div>
+                            <div class="text-end text-nowrap">
+                                <div class="fw-bold" style="color:var(--sq-ink)">@item.RentalCount lượt</div>
+                                <div class="small text-muted">đã thuê</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card-body text-center text-muted py-4">Chưa có dữ liệu lượt thuê.</div>
+            }
         </div>
-        <a asp-controller="Rental" asp-action="Index" class="rm-link-arrow" title="Xem tất cả"><i class="ti ti-chevron-right"></i></a>
     </div>
 
-    <div class="table-responsive admin-table-responsive">
-        <table class="table admin-table">
-            <thead>
-                <tr>
-                    <th>Ngày tạo</th>
-                    <th>Mã đơn</th>
-                    <th>Đồ thuê</th>
-                    <th>Người thuê</th>
-                    <th class="text-end">Tổng tiền</th>
-                    <th class="text-end">Trạng thái</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.LatestRentals.Any())
+    <div class="col-xl-5">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <h4>Phân bố theo danh mục</h4>
+                    <small>Tỷ lệ số món đồ hiện có theo nhóm</small>
+                </div>
+                <a asp-controller="Category" asp-action="Index" class="sq-link-more">
+                    Danh mục <i class="ti ti-chevron-right"></i>
+                </a>
+            </div>
+            <div class="card-body d-flex align-items-center">
+                @if (donutItems.Count > 0)
                 {
-                    @foreach (var rental in Model.LatestRentals)
-                    {
-                        <tr>
-                            <td class="rm-date">@rental.RequestedAt.ToLocalTime().ToString("dd/MM HH:mm")</td>
-                            <td>
-                                <a asp-controller="Rental" asp-action="Details" asp-route-id="@rental.Id" class="fw-semibold">#@rental.Id</a>
-                            </td>
-                            <td>@rental.ItemName</td>
-                            <td>@rental.RenterName</td>
-                            <td class="text-end">@rental.TotalPrice.ToString("N0") đ</td>
-                            <td class="text-end"><span class="admin-badge @RentalBadge(rental.Status)">@rental.StatusText</span></td>
-                        </tr>
-                    }
+                    <div class="sq-donut-wrap w-100">
+                        <div class="sq-donut-box">
+                            <canvas id="categoryDonutChart"></canvas>
+                            <div class="sq-donut-center">
+                                <strong>@Model.TotalItems</strong>
+                                <small>món đồ</small>
+                            </div>
+                        </div>
+                        <ul class="sq-donut-legend">
+                            @for (int i = 0; i < donutItems.Count; i++)
+                            {
+                                var seg = donutItems[i];
+                                int pct = (int)Math.Round(seg.Count * 100.0 / donutTotal);
+                                <li>
+                                    <span class="sq-donut-dot" style="background:@donutColors[i % donutColors.Length]"></span>
+                                    <span class="sq-donut-name" title="@seg.Name">@seg.Name</span>
+                                    <span class="sq-donut-pct">@pct% <small class="text-muted fw-normal">(@seg.Count)</small></span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
                 }
                 else
                 {
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Chưa có đơn thuê.</td>
-                    </tr>
+                    <div class="w-100 text-center text-muted py-4">Chưa có đồ trong danh mục nào.</div>
                 }
-            </tbody>
-        </table>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -224,64 +279,110 @@
     <script src="~/lib/chartjs/chart.umd.min.js"></script>
     <script>
         (function () {
-            const labels = @Html.Raw(JsonSerializer.Serialize(Model.MonthlyRevenue.Select(x => x.Label)));
-            const revenues = @Html.Raw(JsonSerializer.Serialize(Model.MonthlyRevenue.Select(x => x.Revenue)));
-            const canvas = document.getElementById("revenueChart");
-            const context = canvas.getContext("2d");
             const dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
-
-            // Vùng tô cam nhạt dần xuống xanh phấn như biểu đồ "Rent Collection" của mẫu
-            const fill = context.createLinearGradient(0, 0, 0, 300);
-            fill.addColorStop(0, "rgba(238, 138, 112, .45)");
-            fill.addColorStop(1, "rgba(201, 233, 241, .25)");
-
+            const tickColor = dark ? "#94a3b8" : "#64748b";
+            const gridColor = dark ? "rgba(255,255,255,.06)" : "#eef2f6";
             const money = value => new Intl.NumberFormat("vi-VN").format(value) + " đ";
 
-            new Chart(context, {
-                type: "line",
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: "Doanh thu",
-                        data: revenues,
-                        fill: true,
-                        backgroundColor: fill,
-                        borderColor: "#ee8a70",
-                        borderWidth: 2,
-                        tension: .4,
-                        pointRadius: 3,
-                        pointBackgroundColor: dark ? "#f2f2f2" : "#2c2c2c",
-                        pointHoverRadius: 6
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: "#2c2c2c",
-                            padding: 10,
-                            cornerRadius: 10,
-                            displayColors: false,
-                            callbacks: { label: item => money(item.parsed.y) }
-                        }
+            // 1. Biểu đồ đường doanh thu Deep Teal chuẩn Souqly
+            const revLabels = @Html.Raw(JsonSerializer.Serialize(Model.MonthlyRevenue.Select(x => x.Label)));
+            const revValues = @Html.Raw(JsonSerializer.Serialize(Model.MonthlyRevenue.Select(x => x.Revenue)));
+            const revCanvas = document.getElementById("revenueChart");
+            if (revCanvas) {
+                const ctx = revCanvas.getContext("2d");
+                const fill = ctx.createLinearGradient(0, 0, 0, 290);
+                fill.addColorStop(0, "rgba(15, 118, 110, .20)");
+                fill.addColorStop(1, "rgba(15, 118, 110, .00)");
+
+                new Chart(ctx, {
+                    type: "line",
+                    data: {
+                        labels: revLabels,
+                        datasets: [{
+                            label: "Doanh thu phí",
+                            data: revValues,
+                            fill: true,
+                            backgroundColor: fill,
+                            borderColor: dark ? "#14b8a6" : "#0f766e",
+                            borderWidth: 2.5,
+                            tension: .42,
+                            pointRadius: 4,
+                            pointBackgroundColor: "#ffffff",
+                            pointBorderColor: dark ? "#14b8a6" : "#0f766e",
+                            pointBorderWidth: 2,
+                            pointHoverRadius: 6,
+                            pointHoverBackgroundColor: dark ? "#14b8a6" : "#0f766e"
+                        }]
                     },
-                    scales: {
-                        x: {
-                            grid: { display: false },
-                            border: { display: false },
-                            ticks: { color: "#8a8a8a" }
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: "#0f172a",
+                                titleColor: "#94a3b8",
+                                bodyColor: "#ffffff",
+                                titleFont: { size: 11, weight: "500" },
+                                bodyFont: { size: 13, weight: "700" },
+                                padding: 12,
+                                cornerRadius: 10,
+                                displayColors: false,
+                                callbacks: { label: item => money(item.parsed.y) }
+                            }
                         },
-                        y: {
-                            beginAtZero: true,
-                            border: { display: false },
-                            grid: { color: dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.05)", borderDash: [4, 4] },
-                            ticks: { color: "#8a8a8a", callback: money }
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                border: { display: false },
+                                ticks: { color: tickColor, font: { size: 12 } }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                border: { display: false },
+                                grid: { color: gridColor },
+                                ticks: { color: tickColor, font: { size: 11 }, callback: money }
+                            }
                         }
                     }
-                }
-            });
+                });
+            }
+
+            // 2. Biểu đồ Donut phân bố danh mục chuẩn Souqly
+            const catCanvas = document.getElementById("categoryDonutChart");
+            if (catCanvas) {
+                const catLabels = @Html.Raw(JsonSerializer.Serialize(donutItems.Select(x => x.Name)));
+                const catCounts = @Html.Raw(JsonSerializer.Serialize(donutItems.Select(x => x.Count)));
+                const catColors = @Html.Raw(JsonSerializer.Serialize(donutColors));
+
+                new Chart(catCanvas.getContext("2d"), {
+                    type: "doughnut",
+                    data: {
+                        labels: catLabels,
+                        datasets: [{
+                            data: catCounts,
+                            backgroundColor: catColors.slice(0, catLabels.length),
+                            borderWidth: 3,
+                            borderColor: dark ? "#111921" : "#ffffff",
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "72%",
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: "#0f172a",
+                                padding: 10,
+                                cornerRadius: 10,
+                                callbacks: { label: item => ` ${item.label}: ${item.parsed} đồ` }
+                            }
+                        }
+                    }
+                });
+            }
         })();
     </script>
 }

@@ -81,9 +81,9 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
       appBar: RcAppBar(title: Text(tr('Chọn ngày thuê'))),
       body: Column(
         children: [
-          // Ngày nhận / ngày trả như "Pickup / Return" của mẫu: nhãn xám, khung viền bo tròn chứa viên xám có icon lịch
+          // Ngày nhận / ngày trả theo phong cách Carvo: ô trắng bo 10 viền mảnh, ô đang chọn viền cam
           RcCard(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            margin: const EdgeInsets.fromLTRB(pagePadding, 8, pagePadding, 0),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,11 +91,11 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(tr('Ngày nhận'), style: kText(15, FontWeight.w300, color: AppColors.muted)),
+                      child: Text(tr('Ngày nhận'), style: kText(13, FontWeight.w400, color: AppColors.muted)),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: Text(tr('Ngày trả'), style: kText(15, FontWeight.w300, color: AppColors.muted)),
+                      child: Text(tr('Ngày trả'), style: kText(13, FontWeight.w400, color: AppColors.muted)),
                     ),
                   ],
                 ),
@@ -103,7 +103,7 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                 Row(
                   children: [
                     Expanded(child: _edge(_start, active: _start == null || _end != null)),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(child: _edge(_end, active: _start != null && _end == null)),
                   ],
                 ),
@@ -116,12 +116,12 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                         _end = null;
                       }),
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.ink,
+                        foregroundColor: AppColors.primary,
                         padding: const EdgeInsets.only(top: 6),
                       ),
                       child: Text(
                         tr('Chọn lại'),
-                        style: kText(14, FontWeight.w400, decoration: TextDecoration.underline),
+                        style: kText(13.5, FontWeight.w500, color: AppColors.primary),
                       ),
                     ),
                   ),
@@ -131,16 +131,20 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
           const SizedBox(height: 12),
           Expanded(
             child: RcCard(
-              margin: const EdgeInsets.symmetric(horizontal: 12),
+              margin: const EdgeInsets.symmetric(horizontal: pagePadding),
               padding: EdgeInsets.zero,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 children: [
-                  // Ô tháng: mũi tên hai bên, tên tháng xanh ở giữa
+                  // Ô tháng trắng bo 10: mũi tên hai bên, tên tháng ở giữa
                   Container(
-                    height: 48,
+                    height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(color: AppColors.field, borderRadius: BorderRadius.circular(24)),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.border),
+                    ),
                     child: Row(
                       children: [
                         _arrow('cal_prev', _canPrev, -1),
@@ -161,11 +165,11 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                       for (var i = 0; i < 7; i++)
                         Expanded(
                           child: SizedBox(
-                            height: 48,
+                            height: 44,
                             child: Center(
                               child: Text(
                                 loc.narrowWeekdays[(i + first) % 7],
-                                style: kText(14, FontWeight.w300, lh: 24, color: AppColors.muted),
+                                style: kText(13.5, FontWeight.w400, lh: 22, color: AppColors.muted),
                               ),
                             ),
                           ),
@@ -182,13 +186,14 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Thanh đáy trắng bo góc trên: tóm tắt + nút Lưu
+          // Thanh đáy trắng bo góc trên 20 + bóng mềm: tóm tắt + nút Lưu cam
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              boxShadow: [BoxShadow(color: Color(0x0E000000), blurRadius: 16, offset: Offset(0, -3))],
             ),
-            padding: EdgeInsets.fromLTRB(18, 16, 18, 12 + MediaQuery.of(context).padding.bottom),
+            padding: EdgeInsets.fromLTRB(pagePadding, 14, pagePadding, 12 + MediaQuery.of(context).padding.bottom),
             child: Column(
               children: [
                 Row(
@@ -231,32 +236,29 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
 
   static String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-  // Khung viền bo tròn chứa viên xám: icon lịch + ngày. Khung đang chờ chọn có viền đen.
+  // Khung trắng bo 10: icon lịch + ngày. Ô đang chờ chọn có viền cam #FF5C00.
   Widget _edge(DateTime? d, {required bool active}) {
     return Container(
-      padding: const EdgeInsets.all(8),
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: active ? AppColors.ink : AppColors.border, width: active ? 1.4 : 1),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: active ? AppColors.primary : AppColors.border, width: active ? 1.4 : 1),
       ),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: AppColors.field, borderRadius: BorderRadius.circular(24)),
-        child: Row(
-          children: [
-            const Icon(Icons.event_outlined, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                d == null ? tr('Chọn ngày') : _dayLabel(d),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: kText(14, FontWeight.w400, color: d == null ? AppColors.muted : AppColors.ink),
-              ),
+      child: Row(
+        children: [
+          Icon(Icons.event_outlined, size: 19, color: active ? AppColors.primary : AppColors.muted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              d == null ? tr('Chọn ngày') : _dayLabel(d),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: kText(13.5, d == null ? FontWeight.w400 : FontWeight.w500, color: d == null ? AppColors.muted : AppColors.ink),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -265,7 +267,7 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
     if (!on) return const SizedBox();
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.field,
+        color: AppColors.tint,
         borderRadius: BorderRadius.horizontal(
           left: left ? const Radius.circular(24) : Radius.zero,
           right: right ? const Radius.circular(24) : Radius.zero,

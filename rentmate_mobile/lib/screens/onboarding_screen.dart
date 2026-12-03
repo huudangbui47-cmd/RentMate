@@ -3,9 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
 import '../theme.dart';
-import 'login_screen.dart';
+import 'main_shell.dart';
 
-/// Đã xem phần giới thiệu thì lần sau mở app vào thẳng màn đăng nhập.
 const onboardingDoneKey = 'onboarding_done';
 
 class _Page {
@@ -14,8 +13,6 @@ class _Page {
   const _Page(this.before, this.bold, this.after, this.subtitle, this.front, this.back);
 }
 
-/// 3 màn giới thiệu (mẫu "On Boarding 1-3"): 2 khối bo tròn chồng nhau, tiêu đề có phần in đậm,
-/// chấm trang, nút Tiếp. Mẫu dùng ảnh; theo lựa chọn B, khối bo tròn chứa icon lớn.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -64,7 +61,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(onboardingDoneKey, true);
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MainShell(guest: true)));
   }
 
   @override
@@ -72,28 +69,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final pages = _pages;
     final last = _index == pages.length - 1;
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: pagePadding),
           child: Column(
             children: [
               SizedBox(
-                height: 56,
+                height: 52,
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: last
                       ? null
-                      : OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 34),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            shape: const StadiumBorder(),
-                            side: const BorderSide(color: AppColors.border),
-                            foregroundColor: AppColors.ink,
-                            textStyle: const TextStyle(fontSize: 14),
-                          ),
+                      : TextButton(
                           onPressed: _finish,
-                          child: Text(tr('Bỏ qua')),
+                          child: Text(tr('Bỏ qua'), style: const TextStyle(color: AppColors.muted)),
                         ),
                 ),
               ),
@@ -110,18 +100,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   for (var i = 0; i < pages.length; i++)
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
+                      duration: const Duration(milliseconds: 240),
                       margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: i == _index ? 28 : 9,
-                      height: 9,
+                      width: i == _index ? 26 : 8,
+                      height: 8,
                       decoration: BoxDecoration(
-                        color: i == _index ? AppColors.primary : const Color(0xFFD5D7DB),
-                        borderRadius: BorderRadius.circular(9),
+                        color: i == _index ? AppColors.primary : AppColors.lilac,
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 48),
+              const SizedBox(height: 36),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
@@ -131,7 +121,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Text(last ? tr('Bắt đầu') : tr('Tiếp')),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
             ],
           ),
         ),
@@ -153,17 +143,15 @@ class _PageView extends StatelessWidget {
           child: Center(
             child: SizedBox(
               width: 240,
-              height: 300,
+              height: 290,
               child: Stack(
                 children: [
-                  // Khối sau: xám đậm, lệch xuống dưới
                   Positioned(
                     left: flip ? 0 : null,
                     right: flip ? null : 0,
                     bottom: 0,
                     child: _Capsule(icon: page.back, dark: true),
                   ),
-                  // Khối trước: trắng có bóng, lệch lên trên
                   Positioned(
                     left: flip ? null : 0,
                     right: flip ? 0 : null,
@@ -175,28 +163,28 @@ class _PageView extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         Text.rich(
           TextSpan(
-            style: const TextStyle(fontSize: 26, height: 1.3, color: AppColors.ink),
+            style: const TextStyle(fontSize: 25, height: 1.3, color: AppColors.ink),
             children: [
               TextSpan(text: page.before),
               TextSpan(
                 text: page.bold,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
               ),
               TextSpan(text: page.after),
             ],
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Text(
           page.subtitle,
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppColors.muted, fontSize: 14, height: 1.5),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 24),
       ],
     );
   }
@@ -210,14 +198,15 @@ class _Capsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 150,
-      height: 230,
+      width: 148,
+      height: 224,
       decoration: BoxDecoration(
         color: dark ? AppColors.primary : Colors.white,
-        borderRadius: BorderRadius.circular(75),
-        boxShadow: dark ? null : const [BoxShadow(color: Color(0x1F000000), blurRadius: 30, offset: Offset(0, 14))],
+        borderRadius: BorderRadius.circular(74),
+        border: dark ? null : Border.all(color: AppColors.divider),
+        boxShadow: dark ? null : const [BoxShadow(color: Color(0x16000000), blurRadius: 26, offset: Offset(0, 12))],
       ),
-      child: Icon(icon, size: 64, color: dark ? Colors.white : AppColors.primary),
+      child: Icon(icon, size: 62, color: dark ? Colors.white : AppColors.primary),
     );
   }
 }

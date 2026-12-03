@@ -357,6 +357,11 @@ namespace RentMate.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<int>("Placement")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -366,7 +371,7 @@ namespace RentMate.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IsActive", "SortOrder");
+                    b.HasIndex("IsActive", "Placement", "SortOrder");
 
                     b.ToTable("Banners");
                 });
@@ -387,9 +392,9 @@ namespace RentMate.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Icon")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -538,6 +543,10 @@ namespace RentMate.Data.Migrations
                     b.Property<string>("Area")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");

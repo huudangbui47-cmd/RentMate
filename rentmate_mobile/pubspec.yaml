@@ -65,7 +65,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Icon xuất từ Figma mẫu Tesla Car Rental (assets/icons)
+  # Icon SVG dùng chung (assets/icons)
   assets:
     - assets/icons/
 

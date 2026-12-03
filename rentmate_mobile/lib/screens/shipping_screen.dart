@@ -41,7 +41,7 @@ class _ShippingScreenState extends State<ShippingScreen> {
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 24),
               children: [
                 RcCard(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),

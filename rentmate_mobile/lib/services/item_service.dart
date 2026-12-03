@@ -12,20 +12,15 @@ class Category {
   final String name;
   final int? parentId;
 
-  /// Icon quản trị viên chọn trên AdminSite (smartphone, camera...); null thì đoán theo tên.
-  final String? icon;
+  /// Ảnh đại diện quản trị tải lên ở trang Danh mục (đã ghép địa chỉ Api); null thì app dùng ảnh món đồ đầu tiên.
+  final String? imageUrl;
 
   Category.fromJson(Map<String, dynamic> j)
     : id = j['categoryId'] as int,
       name = (j['categoryName'] ?? '') as String,
       parentId = j['parentCategoryId'] as int?,
-      icon = j['icon'] as String? {
-    if (icon != null) categoryIconKeys[name.toLowerCase()] = icon!;
-  }
+      imageUrl = j['imageUrl'] == null ? null : imageFullUrl(j['imageUrl'] as String);
 }
-
-/// Tên danh mục → icon admin chọn, ghi lại mỗi khi tải danh sách danh mục.
-final Map<String, String> categoryIconKeys = {};
 
 /// Api trả đường dẫn tương đối (/uploads/items/...), ghép với địa chỉ Api để hiển thị.
 String imageFullUrl(String path) => path.startsWith('http') ? path : '$apiBaseUrl$path';
@@ -47,6 +42,7 @@ class ItemImage {
 class Item {
   final int id;
   final String name;
+  final String? brand;
   final String description;
   final num pricePerDay;
   final num depositAmount;
@@ -70,6 +66,7 @@ class Item {
   Item.fromJson(Map<String, dynamic> j)
     : id = j['itemId'] as int,
       name = (j['itemName'] ?? '') as String,
+      brand = j['brand'] as String?,
       description = (j['description'] ?? '') as String,
       pricePerDay = (j['pricePerDay'] ?? 0) as num,
       depositAmount = (j['depositAmount'] ?? 0) as num,
@@ -152,6 +149,7 @@ class ItemService {
   Future<Item> saveItem({
     int? id,
     required String name,
+    String? brand,
     required String description,
     required num pricePerDay,
     required num depositAmount,
@@ -164,6 +162,7 @@ class ItemService {
   }) async {
     final body = jsonEncode({
       'itemName': name,
+      'brand': brand,
       'description': description,
       'pricePerDay': pricePerDay,
       'depositAmount': depositAmount,

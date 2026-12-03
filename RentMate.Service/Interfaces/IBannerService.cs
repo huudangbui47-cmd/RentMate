@@ -1,3 +1,4 @@
+using RentMate.Core.Enums;
 using RentMate.Core.ViewModels;
 using RentMate.Service.DTOs.Banners;
 
@@ -10,7 +11,7 @@ namespace RentMate.Service.Interfaces
 
         // Trang quản trị
         Task<List<BannerViewModel>> GetAllForManagementAsync();
-        Task CreateAsync(string imageUrl, string? title, string actorUserId, string ipAddress);
+        Task CreateAsync(string imageUrl, string? title, BannerPlacement placement, string actorUserId, string ipAddress);
         Task SetActiveAsync(int id, bool isActive, string actorUserId, string ipAddress);
         Task MoveAsync(int id, bool up, string actorUserId, string ipAddress);
 

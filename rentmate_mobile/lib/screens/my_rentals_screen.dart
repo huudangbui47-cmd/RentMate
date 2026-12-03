@@ -35,10 +35,12 @@ class _MyRentalsScreenState extends State<MyRentalsScreen> with SingleTickerProv
       if (!_tabs.indexIsChanging) {
         setState(() {
           _filter = 'all';
+          _onlyAction = false;
         });
       }
     });
   String _filter = 'all';
+  bool _onlyAction = false;
 
   // Nhóm trạng thái cho hàng lọc
   static const _groups = <String, List<String>>{
@@ -100,53 +102,155 @@ class _MyRentalsScreenState extends State<MyRentalsScreen> with SingleTickerProv
           final (rentals, userId) = snap.data!;
           final isOwner = _tabs.index == 1;
           final mine = rentals.where((r) => isOwner ? r.ownerId == userId : r.renterId == userId).toList();
-          final shown = _filter == 'all' ? mine : mine.where((r) => _groups[_filter]!.contains(r.status)).toList();
+          final actionCount = mine.where((r) => needsMe(r, isOwner)).length;
+          var shown = _filter == 'all' ? mine : mine.where((r) => _groups[_filter]!.contains(r.status)).toList();
+          if (_onlyAction) {
+            shown = shown.where((r) => needsMe(r, isOwner)).toList();
+          }
           int count(String g) => g == 'all' ? mine.length : mine.where((r) => _groups[g]!.contains(r.status)).length;
+          // Chỉ hiện bảng tạm tính tổng thanh toán ở tab "Tôi đi thuê" (tránh rối mắt ở tab "Đồ tôi cho thuê")
+          final activeList = isOwner
+              ? const <Rental>[]
+              : mine.where((r) => ['Pending', 'Approved', 'WaitingForPickup', 'Rented'].contains(r.status)).toList();
+          final activeRent = activeList.fold<num>(0, (s, r) => s + r.totalPrice);
+          final activeDeposit = activeList.fold<num>(0, (s, r) => s + r.depositAmount);
           return RefreshIndicator(
+            color: AppColors.primary,
             onRefresh: _reload,
             child: ListView(
-              padding: EdgeInsets.only(top: 12, bottom: navPillSpace(context)),
+              padding: EdgeInsets.only(top: 10, bottom: navPillSpace(context)),
               children: [
-                // Hàng lọc viên thuốc như hàng danh mục ở Trang chủ
-                SizedBox(
-                  height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      for (final g in _groupTitles.keys) ...[
-                        if (g != 'all') const SizedBox(width: 8),
-                        RcChip(
-                          label: '${_groupTitles[g]} ${count(g)}',
-                          selected: _filter == g,
-                          onTap: () => setState(() {
-                            _filter = g;
-                          }),
-                        ),
+                if (actionCount > 0) ...[
+                  _actionBanner(actionCount),
+                  const SizedBox(height: 12),
+                ],
+                if (mine.isNotEmpty) ...[
+                  SizedBox(
+                    height: 38,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                      children: [
+                        for (final g in _groupTitles.keys) ...[
+                          if (g != 'all') const SizedBox(width: 8),
+                          RcChip(
+                            label: '${_groupTitles[g]} (${count(g)})',
+                            selected: !_onlyAction && _filter == g,
+                            onTap: () => setState(() {
+                              _onlyAction = false;
+                              _filter = g;
+                            }),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 14),
+                ],
                 if (shown.isEmpty)
                   RcCard(
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    margin: const EdgeInsets.symmetric(horizontal: pagePadding),
                     child: mine.isEmpty
                         ? EmptyView(
-                            icon: isOwner ? Icons.handshake_outlined : Icons.shopping_bag_outlined,
+                            icon: isOwner ? Icons.handshake_outlined : Icons.shopping_cart_outlined,
                             title: isOwner ? tr('Chưa có ai thuê đồ của bạn') : tr('Bạn chưa thuê đồ nào'),
                             subtitle: isOwner
-                                ? tr('Đăng thêm đồ trong tab "Đồ của tôi" để có người thuê.')
-                                : tr('Vào tab Khám phá để tìm đồ cần thuê.'),
+                                ? tr('Đăng thêm đồ trong mục "Đồ của tôi" để có người thuê.')
+                                : tr('Vào Sản phẩm để tìm đồ cần thuê.'),
                           )
                         : EmptyView(icon: Icons.filter_alt_off_outlined, title: tr('Không có đơn nào ở mục này')),
                   )
-                else
-                  for (final r in shown) _card(r, isOwner),
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < shown.length; i++) ...[
+                          _cartRow(shown[i], isOwner),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (activeList.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: pagePadding),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.divider),
+                        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 14, offset: Offset(0, 3))],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 34,
+                              height: 3.5,
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(4)),
+                            ),
+                          ),
+                          InfoRow(tr('Tiền thuê ({0} đơn)', [activeList.length]), formatVnd(activeRent)),
+                          InfoRow(tr('Tiền cọc (hoàn lại)'), formatVnd(activeDeposit)),
+                          const Divider(height: 18),
+                          InfoRow(tr('Tổng thanh toán'), formatVnd(activeRent + activeDeposit), bold: true),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// Thanh thông báo gọn đầu danh sách khi có đơn cần bạn xử lý, bấm để lọc ngay.
+  Widget _actionBanner(int count) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+      child: Material(
+        color: const Color(0xFFFFF4EE),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.28)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() {
+            _onlyAction = !_onlyAction;
+            if (_onlyAction) _filter = 'all';
+          }),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tr('Bạn có {0} đơn cần xử lý', [count]),
+                    style: kText(13.5, FontWeight.w500, color: AppColors.ink),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _onlyAction ? tr('Hiện tất cả') : tr('Lọc ngay'),
+                  style: kText(13, FontWeight.w600, color: AppColors.primary),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -167,70 +271,116 @@ class _MyRentalsScreenState extends State<MyRentalsScreen> with SingleTickerProv
         r.renterCanForceComplete;
   }
 
-  // Thẻ kiểu "Deals": nhãn trạng thái · ảnh giữa · tên giữa · mô tả xám · giá · nút đen "Xem chi tiết"
-  Widget _card(Rental r, bool isOwner) {
-    return RcCard(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      onTap: () => _open(r, isOwner),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              StatusBadge(rentalStatusLabels[r.status] ?? r.status, statusColor(r.status)),
-              const Spacer(),
-              if (needsMe(r, isOwner))
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
-                  child: Text(tr('Cần bạn xử lý'), style: kText(12, FontWeight.w400, color: Colors.white)),
-                )
-              else
-                Text(tr('Đơn #{0}', [r.id]), style: kSub12),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: ItemThumb(
-              categoryName: r.categoryName,
-              imageUrl: r.itemImageUrl,
-              size: 168,
-              height: 140,
-              radius: 16,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            r.itemName,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: kText(18, FontWeight.w400),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${fmtDate(r.startDate)} – ${fmtDate(r.endDate)} · ${tr('{0} ngày', [r.days])}\n'
-            '${isOwner ? tr('Người thuê: {0}', [r.renterName]) : tr('Chủ đồ: {0}', [r.ownerName])}',
-            textAlign: TextAlign.center,
-            style: kText(13, FontWeight.w300, lh: 19, color: AppColors.muted),
-          ),
-          const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(
+  /// Thẻ đơn thuê tối giản, ít chữ, dễ quét: ảnh + chấm báo xử lý, tên đồ, ngày, trạng thái, giá và nút "Xem Chi Tiết".
+  Widget _cartRow(Rental r, bool isOwner) {
+    final actionNeeded = needsMe(r, isOwner);
+    final shortRange = '${two(r.startDate.day)}/${two(r.startDate.month)} – ${two(r.endDate.day)}/${two(r.endDate.month)}';
+    final otherPerson = isOwner ? r.renterName : r.ownerName;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _open(r, isOwner),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextSpan(text: formatVnd(r.totalPrice), style: kText(18, FontWeight.w600)),
-                TextSpan(
-                  text: '  ${tr('Cọc {0}', [formatVnd(r.depositAmount)])}',
-                  style: kText(12, FontWeight.w300, color: AppColors.muted),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        ItemThumb(
+                          categoryName: r.categoryName,
+                          imageUrl: r.itemImageUrl,
+                          size: 74,
+                          height: 74,
+                          radius: 10,
+                        ),
+                        if (actionNeeded)
+                          Positioned(
+                            top: -3,
+                            right: -3,
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  r.itemName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: kHead(15.5, weight: FontWeight.w600, lh: 20),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(tr('#{0}', [r.id]), style: kText(13, FontWeight.w500, color: AppColors.muted)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$otherPerson · $shortRange',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: kText(13, FontWeight.w400, color: AppColors.muted),
+                          ),
+                          const SizedBox(height: 8),
+                          StatusBadge(rentalStatusLabels[r.status] ?? r.status, statusColor(r.status)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: AppColors.divider),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(formatVnd(r.totalPrice), style: kHead(16, weight: FontWeight.w600)),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: actionNeeded ? AppColors.primary : Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: actionNeeded ? null : Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        tr('Xem Chi Tiết'),
+                        style: kText(
+                          13,
+                          FontWeight.w600,
+                          color: actionNeeded ? Colors.white : AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 14),
-          FilledButton(onPressed: () => _open(r, isOwner), child: Text(tr('Xem chi tiết'))),
-        ],
+        ),
       ),
     );
   }
@@ -589,12 +739,13 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
           : Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                boxShadow: [BoxShadow(color: Color(0x0E000000), blurRadius: 16, offset: Offset(0, -3))],
               ),
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(pagePadding, 12, pagePadding, 12),
                   child: Row(
                     children: [
                       for (var i = 0; i < buttons.length; i++) ...[
@@ -609,14 +760,14 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
     );
   }
 
-  // Khối trắng có nhãn xám phía trên
+  // Khối nền xám nhạt có nhãn phụ phía trên
   Widget _section(String label, List<Widget> children) {
     return RcCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: kText(14, FontWeight.w300, color: AppColors.muted)),
+          Text(label, style: kText(13.5, FontWeight.w500, color: AppColors.muted)),
           const SizedBox(height: 10),
           ...children,
         ],
@@ -645,16 +796,16 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
               imageUrl: r.itemImageUrl,
               size: 210,
               height: 170,
-              radius: 18,
+              radius: 12,
             ),
           ),
           const SizedBox(height: 12),
-          Text(r.itemName, textAlign: TextAlign.center, style: kText(20, FontWeight.w400, lh: 26)),
+          Text(r.itemName, textAlign: TextAlign.center, style: kHead(18, weight: FontWeight.w500, lh: 24)),
           const SizedBox(height: 4),
           Text(
             isOwner ? tr('Người thuê: {0}', [r.renterName]) : tr('Chủ đồ: {0}', [r.ownerName]),
             textAlign: TextAlign.center,
-            style: kText(13, FontWeight.w300, color: AppColors.muted),
+            style: kText(13, FontWeight.w400, color: AppColors.muted),
           ),
           if ((r.cancelReason ?? '').isNotEmpty && ['Cancelled', 'Rejected'].contains(r.status)) ...[
             const SizedBox(height: 10),
@@ -665,12 +816,13 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
     );
   }
 
-  // Ô ngày viền bo tròn như ô ngày giờ của "Pickup & Return"
+  // Ô ngày trắng bo 10 đồng bộ toàn app
   Widget _dateBox(String label, DateTime date) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 11),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -680,8 +832,8 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
           const SizedBox(height: 4),
           Row(
             children: [
-              Expanded(child: Text(fmtDate(date), style: kText(15, FontWeight.w400))),
-              const Icon(Icons.calendar_today_outlined, size: 16),
+              Expanded(child: Text(fmtDate(date), style: kText(14.5, FontWeight.w500))),
+              const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
             ],
           ),
         ],

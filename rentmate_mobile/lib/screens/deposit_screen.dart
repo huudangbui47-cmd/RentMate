@@ -96,7 +96,7 @@ class _DepositScreenState extends State<DepositScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 16),
                 children: [
                   RcCard(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),

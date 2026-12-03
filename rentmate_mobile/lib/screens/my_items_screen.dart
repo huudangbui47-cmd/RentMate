@@ -93,9 +93,9 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
                     ],
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                    padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 24),
                     children: [
-                      // Nút đen viên thuốc thay nút nổi, như nút "Search" của mẫu
+                      // Nút cam đồng bộ toàn app
                       FilledButton.icon(
                         onPressed: () => _openForm(),
                         icon: const Icon(Icons.add_rounded),

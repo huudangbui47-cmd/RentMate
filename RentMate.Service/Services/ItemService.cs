@@ -35,6 +35,7 @@ namespace RentMate.Service.Services
         {
             ItemId = i.Id,
             ItemName = i.ItemName,
+            Brand = i.Brand,
             Description = i.Description,
             PricePerDay = i.PricePerDay,
             DepositAmount = i.DepositAmount,
@@ -120,12 +121,14 @@ namespace RentMate.Service.Services
             string ownerId)
         {
             await ValidateAsync(dto.ItemName, dto.PricePerDay, dto.DepositAmount, dto.CategoryId, dto.Condition);
+            ValidateBrand(dto.Brand);
             ValidateLocation(dto.Province, dto.Area);
             ValidateDiscount(dto.DiscountPercent, dto.DiscountMinDays);
 
             var item = new Item
             {
                 ItemName = dto.ItemName.Trim(),
+                Brand = NormalizeOptional(dto.Brand),
                 Description = dto.Description?.Trim(),
 
                 PricePerDay = dto.PricePerDay,
@@ -173,11 +176,12 @@ namespace RentMate.Service.Services
             }
 
             await ValidateAsync(dto.ItemName, dto.PricePerDay, dto.DepositAmount, dto.CategoryId, dto.Condition);
+            ValidateBrand(dto.Brand);
             ValidateLocation(dto.Province, dto.Area);
             ValidateDiscount(dto.DiscountPercent, dto.DiscountMinDays);
 
             // Chỉ đổi tên, mô tả, danh mục mới phải duyệt lại (tránh đăng đồ sạch để được duyệt rồi sửa thành nội dung khác).
-            // Đổi giá, cọc, tình trạng, nơi nhận đồ thì lưu luôn, đồ vẫn hiện trên app.
+            // Đổi giá, cọc, tình trạng, hãng, nơi nhận đồ thì lưu luôn, đồ vẫn hiện trên app.
             string newName = dto.ItemName.Trim();
             string? newDescription = dto.Description?.Trim();
 
@@ -187,6 +191,7 @@ namespace RentMate.Service.Services
                 item.CategoryId != dto.CategoryId;
 
             item.ItemName = newName;
+            item.Brand = NormalizeOptional(dto.Brand);
             item.Description = newDescription;
 
             item.Province = dto.Province;
@@ -606,6 +611,15 @@ namespace RentMate.Service.Services
 
             return item;
         }
+
+        private static void ValidateBrand(string? brand)
+        {
+            if (brand != null && brand.Trim().Length > 60)
+                throw new ArgumentException("Hãng / thương hiệu tối đa 60 ký tự.");
+        }
+
+        private static string? NormalizeOptional(string? value)
+            => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         private static void ValidateLocation(string? province, string? area)
         {

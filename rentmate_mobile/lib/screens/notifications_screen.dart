@@ -121,9 +121,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ],
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                    padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 24),
                     children: [
-                      // Mỗi nhóm ngày là một khối trắng có nhãn xám như "Preferences" / "Account" của mẫu
+                      // Mỗi nhóm ngày là một thẻ #F7F7F8 đồng bộ toàn app
                       for (final group in _groups(list)) ...[
                         RcCard(
                           margin: const EdgeInsets.only(bottom: 12),
@@ -131,7 +131,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(group.key, style: kText(13, FontWeight.w300, color: AppColors.muted)),
+                              Text(group.key, style: kText(13, FontWeight.w500, color: AppColors.muted)),
                               for (var i = 0; i < group.value.length; i++)
                                 _tile(group.value[i], last: i == group.value.length - 1),
                             ],

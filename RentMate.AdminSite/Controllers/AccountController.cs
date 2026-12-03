@@ -368,7 +368,16 @@ namespace RentMate.AdminSite.Controllers
                 });
             }
 
-            string avatarUrl = await _fileStorageService.SaveAsync(avatar, "uploads/avatars");
+            string avatarUrl;
+
+            try
+            {
+                avatarUrl = await _fileStorageService.SaveAsync(avatar, "uploads/avatars");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
 
             try
             {

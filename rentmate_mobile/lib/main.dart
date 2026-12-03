@@ -23,7 +23,6 @@ void main() {
     redirecting = false;
   };
   WidgetsFlutterBinding.ensureInitialized();
-  // Màn chào (SplashScreen) tải ngôn ngữ và cài đặt hệ thống rồi mới vào app
   runApp(const RentMateApp());
 }
 
@@ -32,7 +31,6 @@ class RentMateApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Đổi ngôn ngữ thì dựng lại toàn bộ app
     return ValueListenableBuilder<Locale>(
       valueListenable: appLocale,
       builder: (context, locale, _) => MaterialApp(
@@ -41,7 +39,6 @@ class RentMateApp extends StatelessWidget {
         scaffoldMessengerKey: scaffoldMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
-        // Chữ có sẵn của Flutter (lịch, nút Hủy/OK...): ngôn ngữ Flutter chưa hỗ trợ thì dùng tiếng Anh
         locale: GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'),
         supportedLocales: {
           const Locale('vi'),
@@ -52,7 +49,6 @@ class RentMateApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        // Mặc định chữ thanh trạng thái màu tối (nền xám); đầu trang ảnh tự đổi sang trắng
         builder: (context, child) =>
             AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: child!),
         home: const SplashScreen(),

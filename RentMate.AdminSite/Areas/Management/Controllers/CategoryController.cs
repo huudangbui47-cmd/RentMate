@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RentMate.AdminSite.Infrastructure.Storage;
 using RentMate.Core.ViewModels;
 using RentMate.Service.Interfaces;
 
@@ -9,11 +10,16 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
     [Authorize(Roles = "Admin,Manager")]
     public class CategoryController : ManagementControllerBase
     {
-        private readonly ICategoryService _categoryService;
+        private const long MaxImageSize = 5 * 1024 * 1024;
+        private const string ImageFolder = "categories";
 
-        public CategoryController(ICategoryService categoryService)
+        private readonly ICategoryService _categoryService;
+        private readonly IFileStorageService _fileStorageService;
+
+        public CategoryController(ICategoryService categoryService, IFileStorageService fileStorageService)
         {
             _categoryService = categoryService;
+            _fileStorageService = fileStorageService;
         }
 
         public async Task<IActionResult> Index()
@@ -37,16 +43,34 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(CategoryViewModel model)
+        public async Task<IActionResult> Create(CategoryViewModel model, IFormFile? image)
         {
             ViewData["ParentOptions"] = await _categoryService.GetParentOptionsAsync();
+
+            string? imageError = image == null || image.Length == 0 ? null : _fileStorageService.ValidateImage(image, MaxImageSize);
+
+            if (imageError != null)
+                ModelState.AddModelError(string.Empty, imageError);
 
             if (!ModelState.IsValid)
                 return View(model);
 
+            // Lưu ảnh vào chỗ dùng chung để Api phục vụ được cho app; lỗi nghiệp vụ thì xóa lại
+            string? imageUrl;
+
             try
             {
-                await _categoryService.CreateAsync(model, GetCurrentUserId(), GetIpAddress());
+                imageUrl = image == null || image.Length == 0 ? null : await _fileStorageService.SaveSharedAsync(image, ImageFolder);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                return View(model);
+            }
+
+            try
+            {
+                await _categoryService.CreateAsync(model, imageUrl, GetCurrentUserId(), GetIpAddress());
 
                 TempData["Success"] = "Thêm danh mục thành công.";
 
@@ -54,6 +78,7 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
             }
             catch (InvalidOperationException ex)
             {
+                _fileStorageService.Delete(imageUrl);
                 ModelState.AddModelError(string.Empty, ex.Message);
 
                 return View(model);
@@ -64,14 +89,33 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
         // Trạng thái hoạt động đổi bằng nút ổ khóa, không sửa ở đây.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(CategoryViewModel model)
+        public async Task<IActionResult> Edit(CategoryViewModel model, IFormFile? image)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new { message = GetFirstModelError() });
 
+            bool hasImage = image != null && image.Length > 0;
+
+            if (hasImage && _fileStorageService.ValidateImage(image, MaxImageSize) is string imageError)
+                return BadRequest(new { message = imageError });
+
+            string? newImageUrl;
+
             try
             {
-                await _categoryService.UpdateAsync(model, GetCurrentUserId(), GetIpAddress());
+                newImageUrl = hasImage ? await _fileStorageService.SaveSharedAsync(image!, ImageFolder) : null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+
+            try
+            {
+                string? oldImageUrl = await _categoryService.UpdateAsync(model, newImageUrl, GetCurrentUserId(), GetIpAddress());
+
+                // Ảnh cũ không còn dùng: xóa sau khi đã lưu database
+                _fileStorageService.Delete(oldImageUrl);
 
                 TempData["Success"] = "Cập nhật danh mục thành công.";
 
@@ -79,6 +123,8 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
             }
             catch (InvalidOperationException ex)
             {
+                _fileStorageService.Delete(newImageUrl);
+
                 return BadRequest(new { message = ex.Message });
             }
         }
@@ -107,7 +153,9 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
         {
             try
             {
-                await _categoryService.DeleteAsync(id, GetCurrentUserId(), GetIpAddress());
+                string? imageUrl = await _categoryService.DeleteAsync(id, GetCurrentUserId(), GetIpAddress());
+
+                _fileStorageService.Delete(imageUrl);
 
                 TempData["Success"] = "Xóa danh mục thành công.";
             }

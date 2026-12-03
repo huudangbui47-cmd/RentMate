@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../l10n/l10n.dart';
-import '../services/item_service.dart';
 import '../theme.dart';
 
-// Các mảnh giao diện dùng chung cho mọi màn hình (theo bộ mẫu Housely).
+// Các mảnh giao diện dùng chung theo mẫu Behance Automotive E-commerce (Carvo).
 
-/// Ô nhập tiền: chỉ nhận số và tự thêm dấu chấm hàng nghìn khi gõ (6000 -> 6.000).
 class MoneyInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
@@ -23,7 +21,6 @@ class MoneyInputFormatter extends TextInputFormatter {
   }
 }
 
-/// 6000 -> "6.000" (không kèm đơn vị, dùng cho ô nhập tiền).
 String moneyText(num value) {
   final s = value.abs().round().toString();
   final buf = StringBuffer();
@@ -34,10 +31,8 @@ String moneyText(num value) {
   return buf.toString();
 }
 
-/// Đọc số từ ô nhập tiền đã có dấu chấm ("6.000" -> 6000).
 num? parseMoney(String? text) => num.tryParse((text ?? '').replaceAll('.', ''));
 
-/// Mở ảnh toàn màn hình, chụm 2 ngón để phóng to.
 void showImageViewer(BuildContext context, String url) {
   Navigator.of(context).push(
     MaterialPageRoute(
@@ -53,7 +48,6 @@ void showImageViewer(BuildContext context, String url) {
   );
 }
 
-/// Ảnh đại diện: có ảnh thì hiện ảnh, chưa có thì hiện chữ cái đầu của tên.
 class UserAvatar extends StatelessWidget {
   final String name;
   final String? url;
@@ -78,8 +72,6 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
-/// "Exception: abc" -> "abc"
-/// Câu lỗi từ server là tiếng Việt; quản trị viên thêm câu đó ở trang Ngôn ngữ thì app hiện bản dịch.
 String errorText(Object e) => tr(e.toString().replaceFirst('Exception: ', ''));
 
 void showSnack(BuildContext context, String message, {bool error = false}) {
@@ -94,7 +86,6 @@ void showSnack(BuildContext context, String message, {bool error = false}) {
     );
 }
 
-/// Hộp xác nhận kiểu mẫu (ảnh "Delete"): bảng trượt từ dưới lên, icon tròn, câu hỏi và 2 nút.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
@@ -112,30 +103,30 @@ Future<bool> confirmDialog(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RingIcon(icon ?? (danger ? Icons.delete_rounded : Icons.help_rounded), size: 120),
-            const SizedBox(height: 24),
+            RingIcon(icon ?? (danger ? Icons.delete_outline_rounded : Icons.help_outline_rounded), size: 112),
+            const SizedBox(height: 20),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.muted, height: 1.45),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             Row(
               children: [
                 Expanded(
                   child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.segment, foregroundColor: AppColors.ink),
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.card, foregroundColor: AppColors.ink),
                     onPressed: () => Navigator.pop(ctx, false),
                     child: Text(tr('Thôi')),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
                     style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.error) : null,
@@ -153,7 +144,6 @@ Future<bool> confirmDialog(
   return ok == true;
 }
 
-/// Bảng trượt từ dưới lên có tiêu đề căn giữa (kiểu "Fillter", "Select Date" của mẫu).
 Future<T?> showAppSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) {
   return showModalBottomSheet<T>(
     context: context,
@@ -174,7 +164,6 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
   );
 }
 
-/// Bảng báo thành công (kiểu "Reserve Success"): icon tròn, tiêu đề, mô tả, nút.
 Future<void> showSuccessSheet(
   BuildContext context, {
   required String title,
@@ -191,20 +180,20 @@ Future<void> showSuccessSheet(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RingIcon(icon, size: 190),
-            const SizedBox(height: 32),
+            RingIcon(icon, size: 150),
+            const SizedBox(height: 24),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.muted, fontSize: 15, height: 1.45),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,
               child: FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(buttonText)),
@@ -216,7 +205,6 @@ Future<void> showSuccessSheet(
   );
 }
 
-/// Chọn chụp ảnh hay lấy từ thư viện (bảng kiểu mẫu "Gallery").
 Future<ImageSource?> pickImageSource(BuildContext context, {String? galleryLabel}) {
   Widget row(BuildContext ctx, IconData icon, String label, ImageSource source) => InkWell(
     onTap: () => Navigator.pop(ctx, source),
@@ -224,9 +212,9 @@ Future<ImageSource?> pickImageSource(BuildContext context, {String? galleryLabel
       padding: const EdgeInsets.symmetric(horizontal: pagePadding, vertical: 10),
       child: Row(
         children: [
-          IconCircle(icon, size: 48),
-          const SizedBox(width: 16),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
+          IconCircle(icon, size: 46, color: AppColors.primary, background: AppColors.tint),
+          const SizedBox(width: 14),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
         ],
       ),
     ),
@@ -255,13 +243,11 @@ String fmtDate(DateTime d) {
 }
 
 String fmtDateTime(DateTime d) {
-  // Server trả giờ UTC nhưng có thể thiếu chữ "Z"
   final utc = d.isUtc ? d : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
   final l = utc.toLocal();
   return '${two(l.hour)}:${two(l.minute)} ${two(l.day)}/${two(l.month)}/${l.year}';
 }
 
-/// Giống quy tắc mật khẩu mặc định của ASP.NET Identity bên server.
 String? passwordError(String? v) {
   if (v == null || v.length < 6) return tr('Mật khẩu tối thiểu 6 ký tự');
   if (!RegExp(r'[A-Z]').hasMatch(v)) return tr('Cần ít nhất 1 chữ hoa');
@@ -277,36 +263,30 @@ String? phoneError(String? v) {
   return null;
 }
 
-// =========================
-// KHỐI GIAO DIỆN CƠ BẢN
-// =========================
-
-/// Icon lớn trong 2 vòng tròn (thay cho hình minh họa của mẫu: màn trống, thành công, xác nhận).
 class RingIcon extends StatelessWidget {
   final IconData icon;
   final double size;
-  const RingIcon(this.icon, {super.key, this.size = 150});
+  const RingIcon(this.icon, {super.key, this.size = 136});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.09),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.55), shape: BoxShape.circle),
+      padding: EdgeInsets.all(size * 0.1),
+      decoration: const BoxDecoration(color: AppColors.tint, shape: BoxShape.circle),
       child: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 24, offset: Offset(0, 10))],
+          boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, 8))],
         ),
-        child: Icon(icon, size: size * 0.34, color: AppColors.ink),
+        child: Icon(icon, size: size * 0.34, color: AppColors.primary),
       ),
     );
   }
 }
 
-/// Icon trong vòng tròn nền nhạt (đầu dòng thông báo, phương thức thanh toán...).
 class IconCircle extends StatelessWidget {
   final IconData icon;
   final double size;
@@ -316,7 +296,7 @@ class IconCircle extends StatelessWidget {
     this.icon, {
     super.key,
     this.size = 40,
-    this.color = AppColors.ink,
+    this.color = AppColors.primary,
     this.background = AppColors.tint,
   });
 
@@ -331,7 +311,6 @@ class IconCircle extends StatelessWidget {
   }
 }
 
-/// Nút tròn có viền (chuông, chat ở đầu trang chủ).
 class CircleIconButton extends StatelessWidget {
   final Widget icon;
   final VoidCallback? onPressed;
@@ -348,14 +327,13 @@ class CircleIconButton extends StatelessWidget {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,
-          child: SizedBox(width: 44, height: 44, child: Center(child: icon)),
+          child: SizedBox(width: 42, height: 42, child: Center(child: icon)),
         ),
       ),
     );
   }
 }
 
-/// Tiêu đề trang đăng nhập/đăng ký (mẫu "Welcome Back !"): chữ lớn đậm và dòng mô tả xám.
 class PageHeading extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -366,20 +344,16 @@ class PageHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w400, height: 1.25)),
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.25)),
         if (subtitle != null) ...[
           const SizedBox(height: 6),
-          Text(
-            subtitle!,
-            style: const TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w300, height: 1.45),
-          ),
+          Text(subtitle!, style: const TextStyle(color: AppColors.muted, fontSize: 13.5, height: 1.45)),
         ],
       ],
     );
   }
 }
 
-/// Tiêu đề một khối nội dung (mẫu "Recommended ..... See all").
 class SectionTitle extends StatelessWidget {
   final String title;
   final String? actionText;
@@ -393,15 +367,13 @@ class SectionTitle extends StatelessWidget {
       padding: padding,
       child: Row(
         children: [
-          Expanded(
-            child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w400)),
-          ),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w500))),
           if (actionText != null)
             GestureDetector(
               onTap: onAction,
               child: Text(
                 actionText!,
-                style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w300, fontSize: 14),
+                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w500, fontSize: 13.5),
               ),
             ),
         ],
@@ -410,7 +382,6 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Ô nhập có nhãn đậm phía trên (mẫu: "Email" rồi tới ô nhập).
 class LabeledField extends StatelessWidget {
   final String label;
   final Widget child;
@@ -421,12 +392,11 @@ class LabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Nhãn xám mảnh nằm trên ô như mẫu ("First Name", "Last Name")
         Padding(
           padding: const EdgeInsets.only(left: 2),
           child: Text(
             label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w300, color: AppColors.muted),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.ink),
           ),
         ),
         const SizedBox(height: 6),
@@ -436,7 +406,6 @@ class LabeledField extends StatelessWidget {
   }
 }
 
-/// Ô mật khẩu có nút ẩn/hiện (icon mắt gạch như mẫu).
 class PasswordField extends StatefulWidget {
   final TextEditingController controller;
   final String? hint;
@@ -482,7 +451,7 @@ class _PasswordFieldState extends State<PasswordField> {
   }
 }
 
-/// Thanh tab kiểu mẫu (My Booking): nền xám bo góc, tab đang chọn là khối màu chính.
+/// Thanh tab chuẩn mẫu màn "Payment" ("Card" cam bo 10 / "Scan" xám #F5F5F7).
 class SegmentTabs extends StatelessWidget implements PreferredSizeWidget {
   final List<String> labels;
   final TabController? controller;
@@ -491,28 +460,27 @@ class SegmentTabs extends StatelessWidget implements PreferredSizeWidget {
     this.labels, {
     super.key,
     this.controller,
-    this.margin = const EdgeInsets.fromLTRB(pagePadding, 4, pagePadding, 12),
+    this.margin = const EdgeInsets.fromLTRB(pagePadding, 4, pagePadding, 10),
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(64);
+  Size get preferredSize => const Size.fromHeight(56);
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: margin,
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+      height: 42,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12)),
       child: TabBar(
         controller: controller,
-        tabs: [for (final l in labels) Tab(text: l, height: 40)],
+        tabs: [for (final l in labels) Tab(text: l, height: 36)],
       ),
     );
   }
 }
 
-/// Giá kiểu mẫu: "$310" đậm màu chính + "/month" xám.
 class PriceText extends StatelessWidget {
   final String amount;
   final String? unit;
@@ -532,7 +500,7 @@ class PriceText extends StatelessWidget {
           if (unit != null)
             TextSpan(
               text: unit,
-              style: TextStyle(color: AppColors.muted, fontSize: fontSize - 3, fontWeight: FontWeight.w300),
+              style: TextStyle(color: AppColors.muted, fontSize: fontSize - 3, fontWeight: FontWeight.w400),
             ),
         ],
       ),
@@ -542,7 +510,6 @@ class PriceText extends StatelessWidget {
   }
 }
 
-/// Dòng có icon ghim + chữ xám (địa chỉ, khu vực).
 class LocationText extends StatelessWidget {
   final String text;
   final double fontSize;
@@ -552,7 +519,7 @@ class LocationText extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(Icons.location_on_outlined, size: fontSize + 4, color: AppColors.muted),
+        Icon(Icons.location_on_outlined, size: fontSize + 4, color: AppColors.primary),
         const SizedBox(width: 4),
         Expanded(
           child: Text(
@@ -567,7 +534,6 @@ class LocationText extends StatelessWidget {
   }
 }
 
-/// Dòng đồ trong danh sách (mẫu "Popular", "My Booking"): ảnh 80x62 bo 10, tên, dòng phụ, dòng dưới.
 class ItemRow extends StatelessWidget {
   final Widget thumb;
   final String title;
@@ -614,7 +580,7 @@ class ItemRow extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                         ),
                       ),
                       if (trailing != null) ...[const SizedBox(width: 8), trailing!],
@@ -632,7 +598,6 @@ class ItemRow extends StatelessWidget {
   }
 }
 
-/// Khung có viền bo 12 (thẻ đồ ở đầu màn Đặt thuê, ô chọn phương thức...).
 class OutlineBox extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -651,7 +616,7 @@ class OutlineBox extends StatelessWidget {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: selected ? AppColors.primary : AppColors.border, width: selected ? 1.5 : 1),
       ),
       clipBehavior: Clip.antiAlias,
@@ -663,7 +628,6 @@ class OutlineBox extends StatelessWidget {
   }
 }
 
-/// Dòng menu kiểu mẫu (Profile): icon viền màu chính, chữ, mũi tên.
 class MenuRow extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -680,7 +644,7 @@ class MenuRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            IconCircle(icon, size: 38),
+            IconCircle(icon, size: 38, color: AppColors.primary, background: AppColors.tint),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -694,7 +658,7 @@ class MenuRow extends StatelessWidget {
                 ],
               ),
             ),
-            trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.ink, size: 22),
+            trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 22),
           ],
         ),
       ),
@@ -702,7 +666,6 @@ class MenuRow extends StatelessWidget {
   }
 }
 
-/// Dòng thao tác dưới một đơn (mẫu "Write review", "Call Agent"): icon màu chính + chữ xám.
 class ActionRow extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -722,16 +685,12 @@ class ActionRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, color: onTap == null ? AppColors.border : c, size: 22),
-            const SizedBox(width: 16),
+            Icon(icon, color: onTap == null ? AppColors.border : c, size: 21),
+            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(
-                  color: color ?? (onTap == null ? AppColors.border : AppColors.ink),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w300,
-                ),
+                style: TextStyle(color: color ?? (onTap == null ? AppColors.border : AppColors.ink), fontSize: 14),
               ),
             ),
             if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.muted),
@@ -742,7 +701,6 @@ class ActionRow extends StatelessWidget {
   }
 }
 
-/// Ô tích vuông bo góc (mẫu "Fillter").
 class TickBox extends StatelessWidget {
   final bool selected;
   const TickBox({super.key, required this.selected});
@@ -757,28 +715,42 @@ class TickBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: 1.5),
       ),
-      child: selected ? const Icon(Icons.check_rounded, size: 18, color: Colors.white) : null,
+      child: selected ? const Icon(Icons.check_rounded, size: 17, color: Colors.white) : null,
     );
   }
 }
 
-/// Khung viền đứt (mẫu "Click here to upload").
+/// Khung viền đứt (dùng cho nút "+ Đăng thêm đồ cho thuê" viền đứt cam như mẫu "Add Another Vehicle" và ô tải ảnh).
 class DashedBox extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   final double height;
-  const DashedBox({super.key, required this.child, this.onTap, this.height = 140});
+  final Color color;
+  final double radius;
+  const DashedBox({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.height = 140,
+    this.color = AppColors.border,
+    this.radius = 10,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: CustomPaint(
-        painter: _DashedBorderPainter(),
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: Center(child: child),
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(radius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: onTap,
+        child: CustomPaint(
+          painter: _DashedBorderPainter(color, radius),
+          child: SizedBox(
+            height: height,
+            width: double.infinity,
+            child: Center(child: child),
+          ),
         ),
       ),
     );
@@ -786,13 +758,17 @@ class DashedBox extends StatelessWidget {
 }
 
 class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  _DashedBorderPainter(this.color, this.radius);
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.border
-      ..strokeWidth = 1.5
+      ..color = color
+      ..strokeWidth = 1.4
       ..style = PaintingStyle.stroke;
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)));
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
     for (final metric in path.computeMetrics()) {
       for (double d = 0; d < metric.length; d += 10) {
         canvas.drawPath(metric.extractPath(d, (d + 5).clamp(0, metric.length)), paint);
@@ -801,10 +777,10 @@ class _DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
 
-/// Logo RentMate (màn chào, đăng nhập): ghim bo tròn màu chính, giữa có biểu tượng bắt tay.
 class AppLogo extends StatelessWidget {
   final double size;
   const AppLogo({super.key, this.size = 80});
@@ -823,18 +799,24 @@ class AppLogo extends StatelessWidget {
               topLeft: Radius.circular(size / 2),
               topRight: Radius.circular(size / 2),
               bottomLeft: Radius.circular(size / 2),
-              bottomRight: Radius.circular(size * 0.12),
+              bottomRight: Radius.circular(size * 0.14),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.28),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-          child: Icon(Icons.handshake_rounded, color: Colors.white, size: size * 0.5),
+          child: Icon(Icons.handshake_rounded, color: Colors.white, size: size * 0.48),
         ),
         SizedBox(height: size * 0.12),
-        // Bóng mờ dưới logo như mẫu
         ImageFiltered(
           imageFilter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
           child: Container(
-            width: size * 0.7,
-            height: size * 0.1,
+            width: size * 0.65,
+            height: size * 0.08,
             decoration: BoxDecoration(color: AppColors.tint, borderRadius: BorderRadius.circular(size)),
           ),
         ),
@@ -842,10 +824,6 @@ class AppLogo extends StatelessWidget {
     );
   }
 }
-
-// =========================
-// TRẠNG THÁI: ĐANG TẢI / LỖI / TRỐNG
-// =========================
 
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
@@ -867,20 +845,16 @@ class ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const RingIcon(Icons.cloud_off_rounded, size: 130),
-            const SizedBox(height: 24),
+            const RingIcon(Icons.cloud_off_rounded, size: 120),
+            const SizedBox(height: 22),
             Text(
               tr('Không tải được dữ liệu'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w400),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted),
-            ),
-            const SizedBox(height: 24),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 22),
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
@@ -893,7 +867,6 @@ class ErrorView extends StatelessWidget {
   }
 }
 
-/// Màn hình trống (mẫu "No notification yet"); đặt trong ListView để vẫn kéo xuống làm mới được.
 class EmptyView extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -904,32 +877,23 @@ class EmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 56, 32, 32),
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
       child: Column(
         children: [
-          RingIcon(icon, size: 150),
-          const SizedBox(height: 28),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w400),
-            textAlign: TextAlign.center,
-          ),
+          RingIcon(icon, size: 132),
+          const SizedBox(height: 24),
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500), textAlign: TextAlign.center),
           if (subtitle != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              subtitle!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted, height: 1.45),
-            ),
+            const SizedBox(height: 8),
+            Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, height: 1.45)),
           ],
-          if (action != null) ...[const SizedBox(height: 24), action!],
+          if (action != null) ...[const SizedBox(height: 22), action!],
         ],
       ),
     );
   }
 }
 
-/// Nhãn trạng thái (mẫu "Waiting payment", "Checkin"): nền nhạt bo tròn, chữ cùng màu.
 class StatusBadge extends StatelessWidget {
   final String text;
   final Color color;
@@ -939,7 +903,7 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: const Color(0xFFF1F2F4), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: const Color(0xFFF3F3F5), borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -949,17 +913,13 @@ class StatusBadge extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w400, fontSize: 12),
-          ),
+          Text(text, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w400, fontSize: 12)),
         ],
       ),
     );
   }
 }
 
-// Màu nhãn theo trạng thái (đơn thuê, đồ, giao dịch ví).
 Color statusColor(String status) => switch (status) {
   'Pending' || 'PendingApproval' || 'Approved' || 'DamageClaimed' => AppColors.warning,
   'WaitingForPickup' || 'Rented' => AppColors.info,
@@ -968,8 +928,6 @@ Color statusColor(String status) => switch (status) {
   _ => AppColors.muted,
 };
 
-/// Ảnh đại diện cho đồ. Có ảnh thì hiện ảnh; chưa có ảnh (hoặc tải lỗi) thì hiện
-/// ô xám nhạt + biểu tượng theo danh mục.
 class ItemThumb extends StatelessWidget {
   final String categoryName;
   final String? imageUrl;
@@ -985,34 +943,8 @@ class ItemThumb extends StatelessWidget {
     this.radius = 10,
   });
 
-  /// Icon theo lựa chọn của quản trị viên (CategoryIconOption trên Api); chưa chọn thì đoán theo tên.
-  static const _iconByKey = <String, IconData>{
-    'smartphone': Icons.smartphone_rounded,
-    'laptop': Icons.laptop_mac_rounded,
-    'headphones': Icons.headphones_rounded,
-    'camera': Icons.photo_camera_rounded,
-    'devices': Icons.devices_other_rounded,
-    'game': Icons.sports_esports_rounded,
-    'bike': Icons.pedal_bike_rounded,
-    'motorbike': Icons.two_wheeler_rounded,
-    'car': Icons.directions_car_rounded,
-    'camping': Icons.forest_rounded,
-    'sports': Icons.sports_soccer_rounded,
-    'fashion': Icons.checkroom_rounded,
-    'book': Icons.menu_book_rounded,
-    'kitchen': Icons.kitchen_rounded,
-    'tools': Icons.handyman_rounded,
-    'music': Icons.music_note_rounded,
-    'baby': Icons.child_friendly_rounded,
-    'party': Icons.celebration_rounded,
-    'furniture': Icons.chair_rounded,
-    'other': Icons.inventory_2_rounded,
-  };
-
   static IconData iconFor(String category) {
     final c = category.toLowerCase();
-    final chosen = _iconByKey[categoryIconKeys[c]];
-    if (chosen != null) return chosen;
     if (c.contains('điện thoại') || c.contains('phone')) return Icons.smartphone_rounded;
     if (c.contains('laptop') || c.contains('máy tính')) return Icons.laptop_mac_rounded;
     if (c.contains('tai nghe') || c.contains('loa') || c.contains('âm thanh')) return Icons.headphones_rounded;
@@ -1039,12 +971,13 @@ class ItemThumb extends StatelessWidget {
       child: Container(
         width: size,
         height: height ?? size,
-        color: Colors.white,
-        padding: const EdgeInsets.all(3),
+        color: AppColors.card,
+        padding: const EdgeInsets.all(6),
         child: Image.network(
           imageUrl!,
-          fit: BoxFit.contain, // ảnh món đồ luôn hiện trọn, không cắt
-          // Ảnh nhỏ thì giải mã ở cỡ nhỏ cho nhẹ máy
+          fit: BoxFit.contain,
+          color: AppColors.card,
+          colorBlendMode: BlendMode.multiply,
           cacheWidth: size.isFinite && size < 400 ? (size * 3).round() : null,
           errorBuilder: (_, _, _) => _placeholder(),
           loadingBuilder: (_, child, progress) => progress == null ? child : _placeholder(),
@@ -1059,13 +992,12 @@ class ItemThumb extends StatelessWidget {
     return Container(
       width: size,
       height: h,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), color: const Color(0xFFF4F5F6)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), color: AppColors.card),
       child: Icon(iconFor(categoryName), color: const Color(0xFFA3A8B0), size: iconSize.isFinite ? iconSize : 40),
     );
   }
 }
 
-/// Dòng "nhãn ........ giá trị" (mẫu "Price Details"); bold = dòng Tổng, số tiền màu chính cỡ lớn.
 class InfoRow extends StatelessWidget {
   final String label;
   final String value;
@@ -1084,7 +1016,8 @@ class InfoRow extends StatelessWidget {
             label,
             style: TextStyle(
               color: bold ? AppColors.ink : AppColors.muted,
-              fontWeight: bold ? FontWeight.w500 : FontWeight.w300,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              fontSize: bold ? 15 : 14,
             ),
           ),
           const SizedBox(width: 16),
@@ -1093,9 +1026,9 @@ class InfoRow extends StatelessWidget {
               value,
               textAlign: TextAlign.right,
               style: TextStyle(
-                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-                color: valueColor ?? (bold ? AppColors.primary : AppColors.ink),
-                fontSize: bold ? 20 : 14,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
+                color: valueColor ?? AppColors.ink,
+                fontSize: bold ? 18 : 14,
               ),
             ),
           ),
@@ -1105,7 +1038,6 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// Hộp ghi chú (thông tin / cảnh báo / lỗi).
 class NoticeBox extends StatelessWidget {
   final String text;
   final IconData icon;
@@ -1115,15 +1047,15 @@ class NoticeBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(16)),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: TextStyle(color: color, height: 1.4, fontSize: 13.5)),
+            child: Text(text, style: TextStyle(color: color, height: 1.4, fontSize: 13)),
           ),
         ],
       ),
@@ -1131,7 +1063,6 @@ class NoticeBox extends StatelessWidget {
   }
 }
 
-/// Nút chính có vòng xoay khi đang gửi.
 class BusyButton extends StatelessWidget {
   final bool busy;
   final VoidCallback? onPressed;
@@ -1151,7 +1082,6 @@ class BusyButton extends StatelessWidget {
   }
 }
 
-/// Thanh dưới cùng chứa nút chính (mẫu "Rent now", "Confirm and Pay").
 class BottomActionBar extends StatelessWidget {
   final Widget child;
   const BottomActionBar({super.key, required this.child});

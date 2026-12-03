@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RentMate.AdminSite.Infrastructure.Storage;
+using RentMate.Core.Enums;
 using RentMate.Service.Interfaces;
 
 namespace RentMate.AdminSite.Areas.Management.Controllers
@@ -28,7 +29,7 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(IFormFile? image, string? title)
+        public async Task<IActionResult> Create(IFormFile? image, string? title, BannerPlacement placement = BannerPlacement.HomeBackground)
         {
             if (image == null || image.Length == 0)
             {
@@ -45,11 +46,22 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
             }
 
             // Lưu vào thư mục dùng chung để Api phục vụ được cho app
-            string imageUrl = await _fileStorageService.SaveSharedAsync(image, "banners");
+            string imageUrl;
 
             try
             {
-                await _bannerService.CreateAsync(imageUrl, title, GetCurrentUserId(), GetIpAddress());
+                imageUrl = await _fileStorageService.SaveSharedAsync(image, "banners");
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Lỗi lưu ảnh (vd. cấu hình Cloudinary sai): báo lỗi thay vì trang lỗi 500
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                await _bannerService.CreateAsync(imageUrl, title, placement, GetCurrentUserId(), GetIpAddress());
 
                 TempData["Success"] = "Thêm banner thành công.";
             }

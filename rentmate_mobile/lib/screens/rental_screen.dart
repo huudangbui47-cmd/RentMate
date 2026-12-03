@@ -384,19 +384,19 @@ class _RentalScreenState extends State<RentalScreen> {
     );
   }
 
-  // Ô ngày có viền bo tròn: nhãn xám nhỏ + ngày; chạm để mở lịch
+  // Ô ngày trắng bo 10 đồng bộ toàn app: nhãn xám nhỏ + ngày + icon lịch cam
   Widget _dateBox(String label, DateTime? date) {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         side: const BorderSide(color: AppColors.border),
       ),
       child: InkWell(
-        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         onTap: _loading ? null : _pickDates,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 11),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -408,13 +408,13 @@ class _RentalScreenState extends State<RentalScreen> {
                     child: Text(
                       date == null ? tr('Chọn ngày') : fmtDate(date),
                       style: kText(
-                        15,
-                        date == null ? FontWeight.w300 : FontWeight.w400,
+                        14.5,
+                        date == null ? FontWeight.w400 : FontWeight.w500,
                         color: date == null ? AppColors.muted : AppColors.ink,
                       ),
                     ),
                   ),
-                  const Icon(Icons.calendar_today_outlined, size: 17),
+                  const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.primary),
                 ],
               ),
             ],
@@ -424,12 +424,13 @@ class _RentalScreenState extends State<RentalScreen> {
     );
   }
 
-  // Thanh đáy trắng bo góc trên: tổng tiền + nút đen "Gửi yêu cầu thuê"
+  // Thanh đáy trắng bo góc trên 20 + bóng mềm: tổng tiền + nút cam "Gửi yêu cầu thuê"
   Widget _bottomBar(num total) {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: [BoxShadow(color: Color(0x0E000000), blurRadius: 16, offset: Offset(0, -3))],
       ),
       child: SafeArea(
         top: false,
