@@ -4,21 +4,23 @@
     ViewData["Title"] = "Nhật ký hệ thống";
 }
 
-<div class="page-heading">
-    <h3>Nhật ký hệ thống</h3>
-</div>
-
 <form method="get" asp-action="Index" class="admin-toolbar">
     <div class="admin-filterbar">
-        <select asp-for="UserId" name="userId" class="form-select">
+        <select asp-for="UserId" name="userId" class="form-select" onchange="this.form.submit()">
             <option value="">Tất cả người dùng</option>
             @foreach (var user in Model.Users)
             {
                 <option value="@user.Id">@user.FullName</option>
             }
         </select>
-        <input asp-for="FromDate" name="fromDate" type="date" class="form-control" title="Từ ngày" />
-        <input asp-for="ToDate" name="toDate" type="date" class="form-control" title="Đến ngày" />
+        <label class="sq-date-field">
+            <span>Từ</span>
+            <input asp-for="FromDate" name="fromDate" type="date" class="form-control" aria-label="Từ ngày" />
+        </label>
+        <label class="sq-date-field">
+            <span>Đến</span>
+            <input asp-for="ToDate" name="toDate" type="date" class="form-control" aria-label="Đến ngày" />
+        </label>
         <button type="submit" class="btn btn-outline-primary">Lọc</button>
         @if (!string.IsNullOrEmpty(Model.UserId) || Model.FromDate.HasValue || Model.ToDate.HasValue)
         {

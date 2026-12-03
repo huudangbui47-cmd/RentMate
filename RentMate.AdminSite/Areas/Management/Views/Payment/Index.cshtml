@@ -4,36 +4,38 @@
     ViewData["Title"] = "Thanh toán";
 }
 
-<div class="page-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <h3>Thanh toán</h3>
-        <span class="text-muted">Đã thu: <strong>@Model.TotalPaidAmount.ToString("N0") đ</strong></span>
-    </div>
-</div>
-
 <form method="get" asp-action="Index" class="admin-toolbar">
     <div class="admin-filterbar">
-        <select name="status" class="form-select">
+        <select name="status" class="form-select" onchange="this.form.submit()">
             <option value="">Tất cả trạng thái</option>
             <option value="@PaymentStatus.Pending" selected="@(Model.Status == PaymentStatus.Pending)">Chờ thanh toán</option>
             <option value="@PaymentStatus.Paid" selected="@(Model.Status == PaymentStatus.Paid)">Đã thanh toán</option>
             <option value="@PaymentStatus.Failed" selected="@(Model.Status == PaymentStatus.Failed)">Thất bại</option>
             <option value="@PaymentStatus.Refunded" selected="@(Model.Status == PaymentStatus.Refunded)">Đã hoàn tiền</option>
         </select>
-        <select name="paymentType" class="form-select">
+        <select name="paymentType" class="form-select" onchange="this.form.submit()">
             <option value="">Tất cả loại</option>
             <option value="@PaymentType.RentalFee" selected="@(Model.PaymentType == PaymentType.RentalFee)">Phí thuê</option>
             <option value="@PaymentType.Deposit" selected="@(Model.PaymentType == PaymentType.Deposit)">Tiền cọc</option>
             <option value="@PaymentType.DepositRefund" selected="@(Model.PaymentType == PaymentType.DepositRefund)">Hoàn cọc</option>
             <option value="@PaymentType.Compensation" selected="@(Model.PaymentType == PaymentType.Compensation)">Bồi thường</option>
         </select>
-        <input asp-for="FromDate" name="fromDate" type="date" class="form-control" title="Từ ngày" />
-        <input asp-for="ToDate" name="toDate" type="date" class="form-control" title="Đến ngày" />
+        <label class="sq-date-field">
+            <span>Từ</span>
+            <input asp-for="FromDate" name="fromDate" type="date" class="form-control" aria-label="Từ ngày" />
+        </label>
+        <label class="sq-date-field">
+            <span>Đến</span>
+            <input asp-for="ToDate" name="toDate" type="date" class="form-control" aria-label="Đến ngày" />
+        </label>
         <button type="submit" class="btn btn-outline-primary">Lọc</button>
         @if (Model.Status.HasValue || Model.PaymentType.HasValue || Model.FromDate.HasValue || Model.ToDate.HasValue)
         {
             <a asp-action="Index" class="admin-clear-link">Xóa lọc</a>
         }
+    </div>
+    <div class="admin-toolbar-actions">
+        <span class="sq-stat-chip"><i class="ti ti-cash"></i>Đã thu: <strong>@Model.TotalPaidAmount.ToString("N0") đ</strong></span>
     </div>
 </form>
 

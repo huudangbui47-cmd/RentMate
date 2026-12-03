@@ -4,19 +4,13 @@
     ViewData["Title"] = "Đơn thuê";
 }
 
-<div class="page-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <h3>Đơn thuê</h3>
-    </div>
-</div>
-
 <form method="get" asp-action="Index" class="admin-toolbar">
     <div class="admin-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input asp-for="SearchTerm" name="searchTerm" class="form-control" placeholder="Tìm mã đơn, tên đồ, người thuê, chủ đồ..." autocomplete="off" />
     </div>
     <div class="admin-filterbar">
-        <select name="status" class="form-select">
+        <select name="status" class="form-select" onchange="this.form.submit()">
             <option value="">Tất cả trạng thái</option>
             <option value="@RentalStatus.Pending" selected="@(Model.Status == RentalStatus.Pending)">Chờ duyệt</option>
             <option value="@RentalStatus.Approved" selected="@(Model.Status == RentalStatus.Approved)">Đã duyệt</option>

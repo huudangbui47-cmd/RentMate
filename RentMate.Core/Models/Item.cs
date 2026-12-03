@@ -6,6 +6,9 @@ namespace RentMate.Core.Models
     {
         public string ItemName { get; set; } = string.Empty;
 
+        // Hãng / thương hiệu (không bắt buộc, tối đa 60 ký tự)
+        public string? Brand { get; set; }
+
         public string? Description { get; set; }
 
         public decimal PricePerDay { get; set; }
@@ -24,6 +27,12 @@ namespace RentMate.Core.Models
         public string? Province { get; set; }
 
         public string? Area { get; set; }
+
+        // Ưu đãi thuê dài ngày do chủ đồ đặt: giảm DiscountPercent% tiền thuê khi thuê từ DiscountMinDays ngày.
+        // DiscountPercent = 0 là không có ưu đãi.
+        public int DiscountPercent { get; set; }
+
+        public int DiscountMinDays { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

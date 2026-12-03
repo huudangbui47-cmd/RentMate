@@ -28,15 +28,9 @@
     </div>
 
     <div class="col-md-6">
-        <label asp-for="Icon" class="form-label"></label>
-        <select asp-for="Icon" class="form-select">
-            <option value="">Tự đoán theo tên danh mục</option>
-            @foreach (var option in CategoryIconOption.All)
-            {
-                <option value="@option.Key">@option.Label</option>
-            }
-        </select>
-        <div class="form-text">Icon hiện ở thanh danh mục trên app.</div>
+        <label class="form-label" for="categoryImage">Ảnh đại diện</label>
+        <input id="categoryImage" type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+        <div class="form-text">Hiện ở ô danh mục trên Trang chủ và tab Danh mục của app. Nên dùng ảnh vuông, nền trắng hoặc trong suốt, tối đa 5MB. Để trống thì app dùng ảnh của món đồ đầu tiên trong danh mục.</div>
     </div>
 
     <div class="col-12">

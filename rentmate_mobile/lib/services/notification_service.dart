@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:http/http.dart' as http;
 
 import 'auth_service.dart';
@@ -16,44 +16,56 @@ class AppNotification {
   final DateTime createdAt; // UTC
 
   AppNotification.fromJson(Map<String, dynamic> j)
-      : id = j['notificationId'] as int,
-        title = (j['title'] ?? '') as String,
-        message = (j['message'] ?? '') as String,
-        type = (j['type'] ?? '') as String,
-        isRead = (j['isRead'] ?? false) as bool,
-        // Server trả giờ UTC nhưng có thể thiếu chữ "Z"
-        createdAt = _parseUtc(j['createdAt'] as String);
+    : id = j['notificationId'] as int,
+      title = (j['title'] ?? '') as String,
+      message = (j['message'] ?? '') as String,
+      type = (j['type'] ?? '') as String,
+      isRead = (j['isRead'] ?? false) as bool,
+      // Server trả giờ UTC nhưng có thể thiếu chữ "Z"
+      createdAt = _parseUtc(j['createdAt'] as String);
 
   static DateTime _parseUtc(String s) {
     final d = DateTime.parse(s);
-    return d.isUtc ? d : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
+    return d.isUtc
+        ? d
+        : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
   }
 
-  /// Tab trong MainShell cần mở khi chạm vào thông báo: 1 Đơn thuê, 2 Đồ của tôi, 3 Ví.
+  /// Tab trong MainShell cần mở khi chạm vào thông báo: 1 Chuyến thuê, 4 Cho thuê (đồ của tôi), 5 mở màn hình Ví.
   int? get targetTab => switch (type) {
-        'RentalRequest' || 'RentalApproved' || 'RentalRejected' || 'Payment' || 'ReturnReminder' || 'System' => 1,
-        'Item' => 2,
-        'Wallet' => 3,
-        _ => null,
-      };
+    'RentalRequest' ||
+    'RentalApproved' ||
+    'RentalRejected' ||
+    'Payment' ||
+    'ReturnReminder' ||
+    'System' => 1,
+    'Item' => 4,
+    'Wallet' => 5,
+    _ => null,
+  };
 
   IconData get icon => switch (type) {
-        'RentalRequest' => Icons.mark_email_unread_outlined,
-        'RentalApproved' => Icons.check_circle_outline,
-        'RentalRejected' => Icons.cancel_outlined,
-        'Payment' => Icons.payments_outlined,
-        'ReturnReminder' => Icons.assignment_return_outlined,
-        'Item' => Icons.inventory_2_outlined,
-        'Wallet' => Icons.account_balance_wallet_outlined,
-        _ => Icons.notifications_outlined,
-      };
+    'RentalRequest' => Icons.mark_email_unread_outlined,
+    'RentalApproved' => Icons.check_circle_outline,
+    'RentalRejected' => Icons.cancel_outlined,
+    'Payment' => Icons.payments_outlined,
+    'ReturnReminder' => Icons.assignment_return_outlined,
+    'Item' => Icons.inventory_2_outlined,
+    'Wallet' => Icons.account_balance_wallet_outlined,
+    _ => Icons.notifications_outlined,
+  };
 }
 
 class NotificationService {
   Future<List<AppNotification>> getMine() async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Notifications'), headers: await AuthService().authHeaders());
+    final res = await http.get(
+      Uri.parse('$apiBaseUrl/api/Notifications'),
+      headers: await AuthService().authHeaders(),
+    );
     checkResponse(res);
-    return (jsonDecode(res.body) as List).map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
+    return (jsonDecode(res.body) as List)
+        .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<int> getUnreadCount() async {
@@ -101,7 +113,8 @@ class NotificationCenter {
 
   Timer? _timer;
   bool _checking = false;
-  bool _hasBaseline = false; // lần hỏi đầu tiên chỉ lấy mốc, không hiện popup cho thông báo cũ
+  bool _hasBaseline =
+      false; // lần hỏi đầu tiên chỉ lấy mốc, không hiện popup cho thông báo cũ
 
   void start() {
     _timer?.cancel();
@@ -114,11 +127,16 @@ class NotificationCenter {
     _timer = null;
   }
 
-  /// Đăng xuất: dừng và xóa số đếm.
+  /// Đăng xuất: dừng và xóa số đếm an toàn (tránh gọi notifyListeners khi widget tree đang khóa).
   void reset() {
     stop();
-    unread.value = 0;
     _hasBaseline = false;
+    if (unread.value == 0) return;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unread.value = 0);
+    } else {
+      unread.value = 0;
+    }
   }
 
   Future<void> refresh({bool announce = true}) async {
@@ -132,8 +150,13 @@ class NotificationCenter {
       final isNew = _hasBaseline && count > previous;
       _hasBaseline = true;
       if (announce && isNew) {
-        final latest = (await service.getMine()).where((n) => !n.isRead).toList();
-        _showPopup(count - previous == 1 && latest.isNotEmpty ? latest.first : null, count - previous);
+        final latest = (await service.getMine())
+            .where((n) => !n.isRead)
+            .toList();
+        _showPopup(
+          count - previous == 1 && latest.isNotEmpty ? latest.first : null,
+          count - previous,
+        );
       }
     } catch (_) {
       // Mất mạng hoặc server tắt: lần sau thử lại
@@ -147,27 +170,43 @@ class NotificationCenter {
     if (messenger == null) return;
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 6),
-        content: Row(
-          children: [
-            Icon(single?.icon ?? Icons.notifications_active_outlined, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(single?.title ?? tr('Bạn có {0} thông báo mới', [newCount]),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (single != null) Text(single.message, maxLines: 2, overflow: TextOverflow.ellipsis),
-                ],
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+          content: Row(
+            children: [
+              Icon(
+                single?.icon ?? Icons.notifications_active_outlined,
+                color: Colors.white,
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      single?.title ??
+                          tr('Bạn có {0} thông báo mới', [newCount]),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    if (single != null)
+                      Text(
+                        single.message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Xem',
+            onPressed: () => openList?.call(),
+          ),
         ),
-        action: SnackBarAction(label: 'Xem', onPressed: () => openList?.call()),
-      ));
+      );
   }
 }

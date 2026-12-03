@@ -2,14 +2,70 @@
 
 @{
     string currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+    string pageTitle = ViewData["Title"]?.ToString() ?? "Tổng quan";
     string displayName = User.Identity?.Name ?? "Người dùng";
-    string userInitial = displayName.Length > 0 ? displayName[..1].ToUpperInvariant() : "U";
+    string[] nameParts = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    string givenName = nameParts.LastOrDefault() ?? displayName;
+    string userInitial = nameParts.Length >= 2
+        ? (nameParts[0][..1] + nameParts[^1][..1]).ToUpperInvariant()
+        : (displayName.Length > 0 ? displayName[..1].ToUpperInvariant() : "U");
     string? avatarUrl = User.FindFirstValue("AvatarUrl");
     bool isAdmin = User.IsInRole("Admin");
     string roleDisplayName = isAdmin ? "Quản trị viên" : "Quản lý";
+    bool isDashboard = string.Equals(currentController, "Dashboard", StringComparison.OrdinalIgnoreCase);
+    bool isSubAction = !string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase);
 
-    string ItemClass(string controller) =>
-        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) ? "sidebar-item active" : "sidebar-item";
+    int hour = DateTime.Now.Hour;
+    string greeting = hour < 11 ? "Chào buổi sáng" : hour < 14 ? "Chào buổi trưa" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+
+    (string Controller, string Icon, string Text, bool AdminOnly) L(string controller, string icon, string text, bool adminOnly = false) =>
+        (controller, icon, text, adminOnly);
+
+    var menuGroups = new[]
+    {
+        (Label: "Vận hành", AdminOnly: false, Links: new[]
+        {
+            L("Dashboard", "smart-home", "Tổng quan"),
+            L("Rental", "shopping-cart", "Đơn thuê"),
+            L("Item", "package", "Đồ cho thuê"),
+            L("Category", "layout-grid", "Danh mục"),
+            L("Customer", "users", "Khách hàng")
+        }),
+        (Label: "Tài chính", AdminOnly: false, Links: new[]
+        {
+            L("Wallet", "wallet", "Nạp / rút tiền", true),
+            L("Payment", "credit-card", "Thanh toán")
+        }),
+        (Label: "Nội dung", AdminOnly: false, Links: new[]
+        {
+            L("Banner", "photo", "Banner trang chủ"),
+            L("Language", "language", "Ngôn ngữ")
+        }),
+        (Label: "Hệ thống", AdminOnly: true, Links: new[]
+        {
+            L("User", "user-shield", "Tài khoản quản lý", true),
+            L("AuditLog", "history", "Nhật ký hệ thống", true)
+        })
+    };
+
+    string ParentLabel(string controller) => controller.ToLowerInvariant() switch
+    {
+        "rental" => "Đơn thuê",
+        "item" => "Đồ cho thuê",
+        "category" => "Danh mục",
+        "customer" => "Khách hàng",
+        "wallet" => "Nạp / rút tiền",
+        "payment" => "Thanh toán",
+        "banner" => "Banner trang chủ",
+        "language" => "Ngôn ngữ",
+        "user" => "Tài khoản quản lý",
+        "auditlog" => "Nhật ký hệ thống",
+        "setting" => "Cài đặt hệ thống",
+        _ => pageTitle
+    };
+
+    bool IsActive(string controller) => string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase);
 }
 
 <!DOCTYPE html>
@@ -17,184 +73,212 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - RentMate Admin</title>
+    <title>@pageTitle - RentMate Admin</title>
     <link rel="icon" href="~/favicon.ico" />
 
-    <link rel="stylesheet" href="~/lib/mazer/css/app.css" />
-    <link rel="stylesheet" href="~/lib/mazer/css/app-dark.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/admin-ui.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/rentmate.css" asp-append-version="true" />
-
+    @* Chế độ sáng / tối áp dụng trước khi vẽ trang để không bị nháy *@
     <script>
-        if (!localStorage.getItem("theme")) localStorage.setItem("theme", "light");
+        try { if (localStorage.getItem("rm-theme") === "dark") document.documentElement.setAttribute("data-bs-theme", "dark"); } catch (e) { }
     </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/lib/tabler/css/tabler.min.css" />
+    <link rel="stylesheet" href="~/lib/tabler-icons/tabler-icons.min.css" />
+    <link rel="stylesheet" href="~/css/rentmate.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-theme.css" asp-append-version="true" />
 </head>
 <body>
-    <script src="~/lib/mazer/js/initTheme.js"></script>
+    <div class="sq-shell">
+        <aside class="sq-sidebar" id="sqSidebar" aria-label="Menu quản trị">
+            <a asp-area="Management" asp-controller="Dashboard" asp-action="Index" class="sq-sidebar-brand">
+                <span class="sq-brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 8h12l-1 11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 8Z" />
+                        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+                        <path d="m9.5 15 2-2 1.5 1.5 2.5-2.5" stroke="#fbbf24" />
+                    </svg>
+                </span>
+                <span class="sq-brand-name">Rent<span>Mate</span></span>
+            </a>
 
-    <div id="app">
-        <div id="sidebar">
-            <div class="sidebar-wrapper active admin-sidebar-wrapper">
-                <div class="sidebar-header position-relative">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <a asp-area="Management" asp-controller="Dashboard" asp-action="Index" class="mazer-brand">
-                            <span class="mazer-brand-mark">RM</span>
-                            <span>
-                                <strong>RentMate</strong>
-                                <small>Trang quản trị</small>
-                            </span>
-                        </a>
+            <div class="sq-sidebar-scroll">
+                @foreach (var group in menuGroups)
+                {
+                    if (group.AdminOnly && !isAdmin) continue;
+                    var visibleLinks = group.Links.Where(l => !l.AdminOnly || isAdmin).ToList();
+                    if (visibleLinks.Count == 0) continue;
 
-                        <div class="sidebar-toggler x">
-                            <a href="#" class="sidebar-hide d-xl-none d-block">×</a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="sidebar-menu admin-sidebar-menu">
-                    <ul class="menu">
-                        <li class="sidebar-title">Tổng quan</li>
-                        <li class="@ItemClass("Dashboard")">
-                            <a asp-area="Management" asp-controller="Dashboard" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg></span>
-                                <span>Tổng quan</span>
-                            </a>
-                        </li>
-
-                        <li class="sidebar-title">Cho thuê</li>
-                        <li class="@ItemClass("Rental")">
-                            <a asp-area="Management" asp-controller="Rental" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg></span>
-                                <span>Đơn thuê</span>
-                            </a>
-                        </li>
-                        <li class="@ItemClass("Item")">
-                            <a asp-area="Management" asp-controller="Item" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21" /></svg></span>
-                                <span>Đồ cho thuê</span>
-                            </a>
-                        </li>
-                        <li class="@ItemClass("Category")">
-                            <a asp-area="Management" asp-controller="Category" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg></span>
-                                <span>Danh mục</span>
-                            </a>
-                        </li>
-                        <li class="@ItemClass("Payment")">
-                            <a asp-area="Management" asp-controller="Payment" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg></span>
-                                <span>Thanh toán</span>
-                            </a>
-                        </li>
-                        @if (isAdmin)
+                    <div class="sq-menu-label">@group.Label</div>
+                    <ul class="sq-nav">
+                        @foreach (var link in visibleLinks)
                         {
-                            <li class="@ItemClass("Wallet")">
-                                <a asp-area="Management" asp-controller="Wallet" asp-action="Index" class="sidebar-link">
-                                    <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4" /><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2Z" /><circle cx="16" cy="14.5" r="1.2" /></svg></span>
-                                    <span>Nạp / rút tiền</span>
-                                </a>
-                            </li>
-                        }
-
-                        <li class="@ItemClass("Language")">
-                            <a asp-area="Management" asp-controller="Language" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg></span>
-                                <span>Ngôn ngữ</span>
-                            </a>
-                        </li>
-
-                        <li class="sidebar-title">Khách hàng</li>
-                        <li class="@ItemClass("Customer")">
-                            <a asp-area="Management" asp-controller="Customer" asp-action="Index" class="sidebar-link">
-                                <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9" r="2.5" /><path d="M15.5 15.5A4.5 4.5 0 0 1 21 20" /></svg></span>
-                                <span>Khách hàng</span>
-                            </a>
-                        </li>
-
-                        @if (isAdmin)
-                        {
-                            <li class="sidebar-title">Quản trị</li>
-                            <li class="@ItemClass("User")">
-                                <a asp-area="Management" asp-controller="User" asp-action="Index" class="sidebar-link">
-                                    <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /><path d="m17 4 1.5 1.5L21 3" /></svg></span>
-                                    <span>Tài khoản quản lý</span>
-                                </a>
-                            </li>
-                            <li class="@ItemClass("AuditLog")">
-                                <a asp-area="Management" asp-controller="AuditLog" asp-action="Index" class="sidebar-link">
-                                    <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2M7 4.5 5 2.5M17 4.5l2-2" /></svg></span>
-                                    <span>Nhật ký hệ thống</span>
-                                </a>
-                            </li>
-                            <li class="@ItemClass("Setting")">
-                                <a asp-area="Management" asp-controller="Setting" asp-action="Index" class="sidebar-link">
-                                    <span class="mazer-menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg></span>
-                                    <span>Cài đặt hệ thống</span>
+                            bool active = IsActive(link.Controller);
+                            <li>
+                                <a class="sq-nav-link @(active ? "active" : "")"
+                                   asp-area="Management" asp-controller="@link.Controller" asp-action="Index"
+                                   aria-current="@(active ? "page" : null)">
+                                    <i class="ti ti-@link.Icon"></i>
+                                    <span>@link.Text</span>
                                 </a>
                             </li>
                         }
                     </ul>
-                </div>
-
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <div class="sidebar-account dropup">
-                        <button type="button" class="sidebar-account-button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="mazer-avatar" id="currentUserAvatar" data-initial="@userInitial">
-                                @if (!string.IsNullOrEmpty(avatarUrl))
-                                {
-                                    <img src="@avatarUrl" alt="Ảnh đại diện" />
-                                }
-                                else
-                                {
-                                    @userInitial
-                                }
-                            </span>
-                            <span class="sidebar-account-line">
-                                <strong id="currentUserName">@displayName</strong>
-                                <span class="sidebar-account-dot">·</span>
-                                <small>@roleDisplayName</small>
-                            </span>
-                            <span class="sidebar-account-chevron">⌃</span>
-                        </button>
-                        <ul class="dropdown-menu shadow sidebar-account-menu">
-                            <li>
-                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#accountProfileModal">Thông tin tài khoản</button>
-                            </li>
-                            <li><hr class="dropdown-divider" /></li>
-                            <li>
-                                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
-                                    <button type="submit" class="dropdown-item text-danger">Đăng xuất</button>
-                                </form>
-                            </li>
-                        </ul>
-                    </div>
                 }
             </div>
-        </div>
 
-        <div id="main" class="admin-main">
-            <a href="#" class="burger-btn d-block d-xl-none admin-mobile-burger" aria-label="Mở menu">☰</a>
-
-            <div class="admin-theme-control" title="Chuyển chế độ sáng / tối">
-                <span class="admin-theme-icon">☀</span>
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input me-0" type="checkbox" id="toggle-dark" aria-label="Chuyển chế độ sáng hoặc tối" />
-                </div>
-                <span class="admin-theme-icon">☾</span>
+            <div class="sq-health-card">
+                <span class="sq-health-dot" aria-hidden="true"></span>
+                <span class="sq-health-title">Hệ thống ổn định</span>
+                <span class="sq-health-tag">Hoạt động</span>
             </div>
+
+            <div class="sq-sidebar-foot">
+                <ul class="sq-nav">
+                    <li>
+                        <button type="button" class="sq-nav-link" data-bs-toggle="modal" data-bs-target="#accountProfileModal">
+                            <i class="ti ti-user"></i>
+                            <span>Hồ sơ</span>
+                        </button>
+                    </li>
+                    @if (isAdmin)
+                    {
+                        <li>
+                            <a class="sq-nav-link @(IsActive("Setting") ? "active" : "")"
+                               asp-area="Management" asp-controller="Setting" asp-action="Index"
+                               aria-current="@(IsActive("Setting") ? "page" : null)">
+                                <i class="ti ti-settings"></i>
+                                <span>Cài đặt</span>
+                            </a>
+                        </li>
+                    }
+                    <li>
+                        <button type="button" class="sq-nav-link sq-nav-danger" data-bs-toggle="modal" data-bs-target="#logoutConfirmModal">
+                            <i class="ti ti-logout"></i>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <div class="sq-backdrop" id="sqBackdrop"></div>
+
+        <div class="sq-main">
+            <header class="sq-topbar">
+                <div class="sq-topbar-left">
+                    <button type="button" class="sq-icon-btn d-lg-none" id="sqSidebarToggle" aria-label="Mở menu">
+                        <i class="ti ti-menu-2"></i>
+                    </button>
+                    <div class="min-w-0">
+                        @if (isDashboard)
+                        {
+                            <h1 class="sq-topbar-title text-truncate">@greeting, @givenName</h1>
+                            <div class="sq-topbar-crumb">Theo dõi hoạt động cho thuê và vận hành hệ thống hôm nay.</div>
+                        }
+                        else
+                        {
+                            <h1 class="sq-topbar-title text-truncate">@pageTitle</h1>
+                            <nav class="sq-topbar-crumb" aria-label="Breadcrumb">
+                                <a asp-area="Management" asp-controller="Dashboard" asp-action="Index" class="sq-crumb-link">Tổng quan</a>
+                                @if (isSubAction)
+                                {
+                                    <span class="sq-crumb-sep">/</span>
+                                    <a asp-area="Management" asp-controller="@currentController" asp-action="Index" class="sq-crumb-link">@ParentLabel(currentController)</a>
+                                }
+                                <span class="sq-crumb-sep">/</span>
+                                <span>@pageTitle</span>
+                            </nav>
+                        }
+                    </div>
+                </div>
+
+                <div class="sq-topbar-right">
+                    <form asp-area="Management" asp-controller="Item" asp-action="Index" method="get" class="sq-global-search">
+                        <i class="ti ti-search"></i>
+                        <input type="search" name="searchTerm" placeholder="Tìm nhanh đồ cho thuê..." autocomplete="off" />
+                    </form>
+
+                    <div class="dropdown">
+                        <button type="button" class="sq-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Lối tắt cần xử lý" aria-label="Lối tắt cần xử lý">
+                            <i class="ti ti-bell"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end sq-notif-menu">
+                            <div class="sq-notif-head">
+                                <strong>Lối tắt xử lý nhanh</strong>
+                                <span class="badge bg-primary">@roleDisplayName</span>
+                            </div>
+                            <a class="sq-notif-item" asp-area="Management" asp-controller="Item" asp-action="Index" asp-route-status="@RentMate.Core.Enums.ItemStatus.PendingApproval">
+                                <span class="sq-notif-ico amber"><i class="ti ti-package"></i></span>
+                                <span class="min-w-0">
+                                    <strong class="d-block small">Đồ chờ duyệt</strong>
+                                    <small class="text-muted">Xem và duyệt đồ mới khách đăng</small>
+                                </span>
+                            </a>
+                            <a class="sq-notif-item" asp-area="Management" asp-controller="Rental" asp-action="Index" asp-route-status="@RentMate.Core.Enums.RentalStatus.Pending">
+                                <span class="sq-notif-ico teal"><i class="ti ti-shopping-cart"></i></span>
+                                <span class="min-w-0">
+                                    <strong class="d-block small">Đơn thuê chờ duyệt</strong>
+                                    <small class="text-muted">Theo dõi đơn thuê mới &amp; quá hạn</small>
+                                </span>
+                            </a>
+                            @if (isAdmin)
+                            {
+                                <a class="sq-notif-item" asp-area="Management" asp-controller="Wallet" asp-action="Index">
+                                    <span class="sq-notif-ico blue"><i class="ti ti-wallet"></i></span>
+                                    <span class="min-w-0">
+                                        <strong class="d-block small">Yêu cầu nạp / rút tiền</strong>
+                                        <small class="text-muted">Kiểm tra sao kê và duyệt giao dịch ví</small>
+                                    </span>
+                                </a>
+                            }
+                        </div>
+                    </div>
+
+                    <button type="button" class="rm-icon-pill" data-theme-toggle title="Chuyển chế độ sáng / tối" aria-label="Chuyển chế độ sáng hoặc tối">
+                        <i class="ti ti-moon rm-theme-dark"></i>
+                        <i class="ti ti-sun rm-theme-light"></i>
+                    </button>
+
+                    <div class="dropdown">
+                        <button type="button" class="rm-account" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="rm-avatar" id="currentUserAvatar" data-initial="@userInitial">@if (!string.IsNullOrEmpty(avatarUrl)) { <img src="@avatarUrl" alt="Ảnh đại diện" /> } else { @userInitial }</span>
+                            <span class="rm-account-text d-none d-md-flex">
+                                <strong id="currentUserName">@displayName</strong>
+                                <small>@roleDisplayName</small>
+                            </span>
+                            <i class="ti ti-chevron-down d-none d-md-inline text-muted" style="font-size:.9rem"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end rm-menu">
+                            <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#accountProfileModal">
+                                <i class="ti ti-user-circle"></i>Thông tin tài khoản
+                            </button>
+                            @if (isAdmin)
+                            {
+                                <a class="dropdown-item" asp-area="Management" asp-controller="Setting" asp-action="Index">
+                                    <i class="ti ti-settings"></i>Cài đặt hệ thống
+                                </a>
+                            }
+                            <div class="dropdown-divider"></div>
+                            <button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#logoutConfirmModal">
+                                <i class="ti ti-logout"></i>Đăng xuất
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
 
             @if (TempData["Error"] != null)
             {
-                <div class="alert alert-danger admin-error-toast admin-toast show" role="alert">@TempData["Error"]</div>
+                <div class="alert alert-danger admin-toast" role="alert">@TempData["Error"]</div>
             }
             @if (TempData["Success"] != null)
             {
-                <div class="alert alert-success admin-error-toast admin-toast show" role="status">@TempData["Success"]</div>
+                <div class="alert alert-success admin-toast" role="status">@TempData["Success"]</div>
             }
 
-            <main class="mazer-content admin-main-content">
+            <main class="sq-content">
                 @RenderBody()
             </main>
         </div>
@@ -202,10 +286,41 @@
 
     <partial name="_AccountProfileModal" />
 
+    @* Modal xác nhận đăng xuất chuẩn mẫu Souqly *@
+    <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-labelledby="logoutConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+            <div class="modal-content">
+                <div class="modal-body p-4">
+                    <div class="sq-logout-icon">
+                        <i class="ti ti-logout"></i>
+                    </div>
+                    <h5 class="modal-title mb-2" id="logoutConfirmTitle">Đăng xuất khỏi RentMate Admin?</h5>
+                    <p class="text-muted small mb-4">Bạn sẽ cần đăng nhập lại để tiếp tục quản lý hệ thống. Các thay đổi chưa lưu sẽ không được giữ.</p>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Hủy</button>
+                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="flex-fill m-0">
+                            <button type="submit" class="btn btn-danger w-100">
+                                <i class="ti ti-logout me-1"></i>Đăng xuất
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/mazer/js/dark.js"></script>
-    <script src="~/lib/mazer/js/perfect-scrollbar.min.js"></script>
-    <script src="~/lib/mazer/js/app.js"></script>
+    <script src="~/lib/tabler/js/tabler.min.js"></script>
+    <script>
+        window.bootstrap = window.bootstrap || (window.tabler && window.tabler.bootstrap);
+        (function () {
+            const toggle = document.getElementById("sqSidebarToggle");
+            const backdrop = document.getElementById("sqBackdrop");
+            if (toggle) toggle.addEventListener("click", () => document.body.classList.toggle("sq-sidebar-open"));
+            if (backdrop) backdrop.addEventListener("click", () => document.body.classList.remove("sq-sidebar-open"));
+        })();
+    </script>
+    <script src="~/js/theme-toggle.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/admin-ui.js" asp-append-version="true"></script>
     <script src="~/js/password-toggle.js" asp-append-version="true"></script>

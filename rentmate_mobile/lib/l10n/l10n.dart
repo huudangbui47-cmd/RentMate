@@ -22,11 +22,11 @@ class AppLanguage {
   const AppLanguage(this.code, this.name, this.flag, [this.version = 0]);
 
   factory AppLanguage.fromJson(Map<String, dynamic> j) => AppLanguage(
-        j['code'] as String,
-        (j['name'] ?? j['code']) as String,
-        (j['flag'] ?? '🌐') as String,
-        (j['version'] as num?)?.toInt() ?? 0,
-      );
+    j['code'] as String,
+    (j['name'] ?? j['code']) as String,
+    (j['flag'] ?? '🌐') as String,
+    (j['version'] as num?)?.toInt() ?? 0,
+  );
 
   Map<String, dynamic> toJson() => {'code': code, 'name': name, 'flag': flag, 'version': version};
 }
@@ -101,9 +101,21 @@ Future<void> setLanguage(String code) async {
   appLocale.value = Locale(code);
 }
 
+/// Bản tra cứu tiếng Anh không phân biệt hoa/thường để tự dịch cả tên danh mục từ database.
+final Map<String, String> _enLower = {
+  for (final e in en.entries) e.key.trim().toLowerCase(): e.value,
+};
+
 String tr(String vi, [List<Object?> args = const []]) {
   final code = currentLanguage;
-  var text = code == 'vi' ? vi : (_texts[vi] ?? (code == 'en' ? en[vi] : null) ?? vi);
+  String? translated;
+  if (code != 'vi') {
+    translated = _texts[vi];
+    if (translated == null && code == 'en') {
+      translated = en[vi] ?? _enLower[vi.trim().toLowerCase()];
+    }
+  }
+  var text = translated ?? vi;
   for (var i = 0; i < args.length; i++) {
     text = text.replaceAll('{$i}', '${args[i] ?? ''}');
   }
@@ -125,7 +137,9 @@ Future<void> _refreshLanguages(SharedPreferences prefs) async {
   try {
     final res = await http.get(Uri.parse('$apiBaseUrl/api/languages')).timeout(const Duration(seconds: 4));
     if (res.statusCode != 200) return;
-    final list = (jsonDecode(utf8.decode(res.bodyBytes)) as List).map((e) => AppLanguage.fromJson(e as Map<String, dynamic>)).toList();
+    final list = (jsonDecode(utf8.decode(res.bodyBytes)) as List)
+        .map((e) => AppLanguage.fromJson(e as Map<String, dynamic>))
+        .toList();
     appLanguages = [_vietnamese, ...list];
     await prefs.setString(_prefLanguages, jsonEncode(list.map((l) => l.toJson()).toList()));
   } catch (_) {

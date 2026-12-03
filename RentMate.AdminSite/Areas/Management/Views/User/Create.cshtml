@@ -4,8 +4,10 @@
     ViewData["Title"] = "Thêm quản lý";
 }
 
-<div class="page-heading mb-4">
-    <h3 class="mb-1">Thêm tài khoản quản lý</h3>
+<div class="sq-form-top">
+    <a asp-action="Index" class="sq-back-link">
+        <i class="ti ti-arrow-left"></i>Quay lại
+    </a>
 </div>
 
 <div class="card form-card">
@@ -21,19 +23,19 @@
                 </div>
 
                 <div class="col-md-6">
+                    <label asp-for="PhoneNumber" class="form-label">Số điện thoại</label>
+                    <input asp-for="PhoneNumber" type="tel" class="form-control" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
                     <label asp-for="Email" class="form-label">Email</label>
                     <input asp-for="Email" type="email" class="form-control" autocomplete="off" />
                     <div class="form-text">Hãy dùng email thật vì link đặt lại mật khẩu khi quên sẽ gửi về địa chỉ này.</div>
                     <span asp-validation-for="Email" class="text-danger small"></span>
                 </div>
 
-                <div class="col-md-6">
-                    <label asp-for="PhoneNumber" class="form-label">Số điện thoại</label>
-                    <input asp-for="PhoneNumber" type="tel" class="form-control" />
-                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
-                </div>
-
-                <div class="col-md-6"></div>
+                <div class="w-100 d-none d-md-block"></div>
 
                 <div class="col-md-6">
                     <label asp-for="Password" class="form-label">Mật khẩu</label>

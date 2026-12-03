@@ -7,32 +7,28 @@
     string currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 }
 
-<div class="page-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <h3>Tài khoản quản lý</h3>
-        <a asp-action="Create" class="btn btn-primary admin-btn-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            Thêm quản lý
-        </a>
-    </div>
-</div>
-
 <form method="get" asp-action="Index" class="admin-toolbar">
     <div class="admin-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input asp-for="SearchTerm" name="searchTerm" class="form-control" placeholder="Tìm tên, email hoặc số điện thoại..." autocomplete="off" />
     </div>
     <div class="admin-filterbar">
-        <select name="isActive" class="form-select">
+        <select name="isActive" class="form-select" onchange="this.form.submit()">
             <option value="">Tất cả trạng thái</option>
             <option value="true" selected="@(Model.IsActive == true)">Hoạt động</option>
             <option value="false" selected="@(Model.IsActive == false)">Đã khóa</option>
         </select>
-        <button type="submit" class="btn btn-outline-primary">Tìm kiếm</button>
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
         @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.IsActive.HasValue)
         {
             <a asp-action="Index" class="admin-clear-link">Xóa lọc</a>
         }
+    </div>
+    <div class="admin-toolbar-actions">
+        <a asp-action="Create" class="btn btn-primary admin-btn-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Thêm quản lý
+        </a>
     </div>
 </form>
 

@@ -6,6 +6,8 @@ namespace RentMate.Service.DTOs.Items
 
         public string ItemName { get; set; } = string.Empty;
 
+        public string? Brand { get; set; }
+
         public string? Description { get; set; }
 
         public decimal PricePerDay { get; set; }
@@ -22,6 +24,11 @@ namespace RentMate.Service.DTOs.Items
         public string? Province { get; set; }
 
         public string? Area { get; set; }
+
+        // Giảm DiscountPercent% tiền thuê khi thuê từ DiscountMinDays ngày (0 = không có ưu đãi)
+        public int DiscountPercent { get; set; }
+
+        public int DiscountMinDays { get; set; }
 
         public int CategoryId { get; set; }
 

@@ -18,9 +18,12 @@ namespace RentMate.Core.ViewModels
         [Display(Name = "Mô tả")]
         public string? Description { get; set; }
 
-        // Icon hiện trên app (danh sách trong CategoryIconOption.All)
-        [Display(Name = "Icon trên app")]
-        public string? Icon { get; set; }
+        // Ảnh đại diện hiện ở ô danh mục trên app (file tải lên xử lý ở controller)
+        [Display(Name = "Ảnh đại diện")]
+        public string? ImageUrl { get; set; }
+
+        // Tick "Xóa ảnh hiện tại" trong modal sửa
+        public bool RemoveImage { get; set; }
 
         [Display(Name = "Đang hoạt động")]
         public bool IsActive { get; set; } = true;

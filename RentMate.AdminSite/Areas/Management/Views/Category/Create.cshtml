@@ -4,13 +4,15 @@
     ViewData["Title"] = "Thêm danh mục";
 }
 
-<div class="page-heading mb-4">
-    <h3 class="mb-1">Thêm danh mục</h3>
+<div class="sq-form-top">
+    <a asp-action="Index" class="sq-back-link">
+        <i class="ti ti-arrow-left"></i>Quay lại
+    </a>
 </div>
 
 <div class="card form-card">
     <div class="card-body">
-        <form asp-action="Create" method="post">
+        <form asp-action="Create" method="post" enctype="multipart/form-data">
             <partial name="_Form" model="Model" />
 
             <div class="d-flex gap-2 mt-4">

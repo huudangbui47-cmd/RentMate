@@ -63,7 +63,17 @@ namespace RentMate.Api.Controllers
             if (imageError != null)
                 return BadRequest(imageError);
 
-            string newAvatarUrl = await _fileStorageService.SaveAsync(file, "uploads/avatars");
+            string newAvatarUrl;
+
+            try
+            {
+                newAvatarUrl = await _fileStorageService.SaveAsync(file, "uploads/avatars");
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Lỗi lưu ảnh (vd. Cloudinary) → báo lỗi cho app thay vì 500
+                return BadRequest(ex.Message);
+            }
 
             try
             {

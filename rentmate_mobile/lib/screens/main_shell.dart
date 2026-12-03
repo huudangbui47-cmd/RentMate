@@ -3,21 +3,37 @@ import 'package:flutter/material.dart';
 import '../services/notification_service.dart';
 
 import 'account_screen.dart';
+import 'explore_screen.dart';
+import 'favorites_screen.dart';
+import 'item_form_screen.dart';
 import 'guest_screen.dart';
 import 'home_screen.dart';
 import 'my_items_screen.dart';
 import 'my_rentals_screen.dart';
 import 'notifications_screen.dart';
 import 'wallet_screen.dart';
+import '../widgets/kit.dart';
+import '../widgets/ubi.dart';
+import '../services/favorite_service.dart';
 import '../l10n/l10n.dart';
+import '../theme.dart';
 
-/// Khung chính sau khi đăng nhập: thanh điều hướng dưới với 5 mục.
-/// Mỗi lần chuyển tab, tab đó tải lại dữ liệu mới.
-/// guest = true: khách chưa đăng nhập, chỉ có Khám phá và Đăng nhập.
+/// Khung chính với thanh điều hướng dưới chuẩn mẫu Carvo:
+/// Trang chủ · Danh mục · [Quả cầu cam nổi Đăng đồ] · Đơn thuê · Tài khoản.
 class MainShell extends StatefulWidget {
   final int initialIndex;
   final bool guest;
   const MainShell({super.key, this.initialIndex = 0, this.guest = false});
+
+  static const homeTab = 0;
+  static const rentalsTab = 1;
+  static const chatTab = 2;
+  static const accountTab = 3;
+  static const catalogTab = 6;
+  static const favoritesTab = 7;
+  static const navOrder = [homeTab, catalogTab, rentalsTab, accountTab];
+  static const itemsTarget = 4;
+  static const walletTarget = 5;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -30,11 +46,33 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    FavoriteCenter.load();
+    openShellTab = (tab) {
+      if (!mounted) return;
+      if (tab == MainShell.favoritesTab) {
+        if (widget.guest) {
+          requireLogin(context, tr('xem danh sách yêu thích'));
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
+        }
+        return;
+      }
+      final position = MainShell.navOrder.indexOf(tab);
+      if (position >= 0) _select(position);
+    };
     if (widget.guest) return;
-    // Đã đăng nhập: theo dõi thông báo mới, chạm thông báo thì chuyển đúng tab
     NotificationsScreen.register();
     _notifications.openTab = (tab) {
-      if (mounted) setState(() { _index = tab; });
+      if (!mounted) return;
+      if (tab == MainShell.walletTarget) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen(standalone: true)));
+      } else if (tab == MainShell.itemsTarget) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyItemsScreen()));
+      } else {
+        setState(() {
+          _index = tab;
+        });
+      }
     };
     _notifications.start();
     WidgetsBinding.instance.addObserver(this);
@@ -42,7 +80,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Chỉ hỏi server khi app đang mở trên màn hình; mở lại app thì kiểm tra ngay
     if (state == AppLifecycleState.resumed) {
       _notifications.start();
     } else if (state == AppLifecycleState.paused) {
@@ -53,65 +90,113 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     if (!widget.guest) {
-      // MainShell chỉ bị bỏ khi đăng xuất hoặc hết phiên
       WidgetsBinding.instance.removeObserver(this);
       _notifications.openTab = null;
-      _notifications.reset();
+      _notifications.stop();
     }
     super.dispose();
   }
 
+  void _select(int position) {
+    final tab = MainShell.navOrder[position];
+    if (widget.guest && tab == MainShell.rentalsTab) {
+      requireLogin(context, tr('dùng tính năng này'));
+      return;
+    }
+    setState(() {
+      _index = tab;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (widget.guest) {
-      return Scaffold(
-        body: [const HomeScreen(), const GuestScreen()][_index],
-        bottomNavigationBar: _floating(NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: [
-            NavigationDestination(
-                icon: const Icon(Icons.storefront_outlined), selectedIcon: const Icon(Icons.storefront), label: tr('Khám phá')),
-            NavigationDestination(icon: const Icon(Icons.login_rounded), label: tr('Đăng nhập')),
-          ],
-        )),
-      );
-    }
-    final tabs = [
-      const HomeScreen(),
-      const MyRentalsScreen(),
-      const MyItemsScreen(),
-      const WalletScreen(),
-      const AccountScreen(),
+    final tab = MainShell.navOrder.contains(_index) ? _index : MainShell.homeTab;
+    final Widget body = switch (tab) {
+      MainShell.catalogTab => const CategoriesScreen(),
+      MainShell.rentalsTab => const MyRentalsScreen(),
+      MainShell.accountTab => widget.guest ? const GuestScreen() : const AccountScreen(),
+      _ => const HomeScreen(),
+    };
+    final items = [
+      (Icons.home_outlined, Icons.home_rounded, tr('Trang chủ')),
+      (Icons.grid_view_outlined, Icons.grid_view_rounded, tr('Sản phẩm')),
+      (Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, tr('Đơn thuê')),
+      (Icons.person_outline_rounded, Icons.person_rounded, tr('Tài khoản')),
     ];
+    final position = MainShell.navOrder.indexOf(tab);
+    final center = UbiCenterButton(icon: Icons.add_rounded, tooltip: tr('Đăng đồ'), onTap: _postItem);
     return Scaffold(
-      body: tabs[_index],
-      bottomNavigationBar: _floating(NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-              icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: tr('Khám phá')),
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Đơn thuê')),
-          NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: tr('Đồ của tôi')),
-          NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              selectedIcon: Icon(Icons.account_balance_wallet),
-              label: tr('Ví')),
-          NavigationDestination(
-              icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: tr('Tài khoản')),
-        ],
-      )),
+      body: body,
+      extendBody: true,
+      bottomNavigationBar: ValueListenableBuilder<bool>(
+        valueListenable: navPillHidden,
+        builder: (_, hidden, child) => hidden ? const SizedBox() : child!,
+        child: widget.guest
+            ? UbiNavBar(index: position, onTap: _select, items: items, center: center)
+            : ValueListenableBuilder<int>(
+                valueListenable: _notifications.unread,
+                builder: (_, unread, _) => UbiNavBar(
+                  index: position,
+                  onTap: _select,
+                  items: items,
+                  center: center,
+                  dots: unread > 0 ? {MainShell.navOrder.indexOf(MainShell.accountTab)} : const {},
+                ),
+              ),
+      ),
     );
   }
 
-  // Thanh điều hướng nổi: cách mép, bo tròn
-  Widget _floating(Widget bar) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-          child: ClipRRect(borderRadius: BorderRadius.circular(30), child: bar),
-        ),
-      );
+  void _postItem() {
+    if (widget.guest) {
+      requireLogin(context, tr('đăng đồ cho thuê'));
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ItemFormScreen()));
+  }
+}
+
+void Function(int tab)? openShellTab;
+final navPillHidden = ValueNotifier<bool>(false);
+double navPillSpace(BuildContext context) => 96 + MediaQuery.of(context).padding.bottom;
+
+class ComingSoonScreen extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final String message;
+  const ComingSoonScreen({super.key, required this.title, required this.icon, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(
+        children: [
+          RcHeroBar(title: title),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(40, 0, 40, 120),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 88,
+                      height: 88,
+                      decoration: const BoxDecoration(color: AppColors.tint, shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Icon(icon, size: 36, color: AppColors.primary),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(title, style: kTitle),
+                    const SizedBox(height: 6),
+                    Text(message, textAlign: TextAlign.center, style: kBody12Hint),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

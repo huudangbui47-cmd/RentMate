@@ -1,0 +1,143 @@
+@model List<BannerViewModel>
+
+@{
+    ViewData["Title"] = "Banner trang chủ";
+
+    var sections = new[]
+    {
+        (
+            Placement: BannerPlacement.HomeBackground,
+            Title: "Nền Trang chủ (9:16)",
+            Subtitle: "Ảnh nền đứng cố định toàn màn hình Trang chủ · khuyên dùng ảnh dọc 1080 × 1920 px, đặt chủ thể ở khoảng 20%–45% từ trên xuống.",
+            Icon: "photo",
+            EmptyText: "Chưa có ảnh nền Trang chủ. App đang dùng nền mặc định.",
+            Items: Model.Where(x => x.Placement == BannerPlacement.HomeBackground).ToList()
+        ),
+        (
+            Placement: BannerPlacement.OurBlog,
+            Title: "Ảnh mục Our Blog (16:9)",
+            Subtitle: "Ảnh bìa mục Our Blog trên Trang chủ · khuyên dùng ảnh ngang 1200 × 675 px, ảnh sạch không cần chèn chữ.",
+            Icon: "article",
+            EmptyText: "Chưa có ảnh mục Our Blog. App đang dùng khung giới thiệu mặc định.",
+            Items: Model.Where(x => x.Placement == BannerPlacement.OurBlog).ToList()
+        )
+    };
+}
+
+<div class="sq-callout">
+    <i class="ti ti-info-circle sq-callout-icon" aria-hidden="true"></i>
+    <div>
+        Quản lý ảnh động hiển thị trên Trang chủ của app (JPG/PNG, tối đa 5MB). Mỗi vị trí hỗ trợ nhiều ảnh và tự chuyển mượt theo thứ tự bên dưới.
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form asp-action="Create" method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="bannerImage">Ảnh banner</label>
+                <input id="bannerImage" type="file" name="image" accept=".jpg,.jpeg,.png" class="form-control" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="bannerPlacement">Vị trí hiển thị</label>
+                <select id="bannerPlacement" name="placement" class="form-select">
+                    <option value="@BannerPlacement.HomeBackground">Nền Trang chủ (9:16)</option>
+                    <option value="@BannerPlacement.OurBlog">Ảnh mục Our Blog (16:9)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="bannerTitle">Ghi chú (không hiện trên app)</label>
+                <input id="bannerTitle" type="text" name="title" maxlength="100" class="form-control" placeholder="Vd. Ảnh bìa Our Blog" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100 admin-btn-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    Thêm
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@foreach (var sec in sections)
+{
+    <div class="card admin-table-card mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="sq-kpi-ico @(sec.Placement == BannerPlacement.OurBlog ? "blue" : "teal")">
+                    <i class="ti ti-@sec.Icon"></i>
+                </span>
+                <div>
+                    <h4 class="mb-0">@sec.Title</h4>
+                    <small>@sec.Subtitle</small>
+                </div>
+            </div>
+            <span class="admin-badge @(sec.Placement == BannerPlacement.OurBlog ? "admin-badge-info" : "admin-badge-primary")">
+                @sec.Items.Count ảnh
+            </span>
+        </div>
+
+        <div class="table-responsive admin-table-responsive">
+            <table class="table admin-table">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width: 72px">Thứ tự</th>
+                        <th>Ảnh</th>
+                        <th>Ghi chú</th>
+                        <th>Ngày thêm</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!sec.Items.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">@sec.EmptyText</td></tr>
+                    }
+                    @for (int i = 0; i < sec.Items.Count; i++)
+                    {
+                        var item = sec.Items[i];
+                        string toggleTitle = item.IsActive ? "Ẩn banner khỏi app" : "Hiện banner trên app";
+                        <tr>
+                            <td class="text-center fw-semibold">@(i + 1)</td>
+                            <td><img src="@item.ImageUrl" alt="@sec.Title @(i + 1)" class="rm-banner-thumb" loading="lazy" /></td>
+                            <td class="text-muted">@(string.IsNullOrWhiteSpace(item.Title) ? "—" : item.Title)</td>
+                            <td class="rm-date">@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                <span class="admin-badge @(item.IsActive ? "admin-badge-success" : "admin-badge-muted")">@item.StatusText</span>
+                            </td>
+                            <td class="text-end">
+                                <div class="admin-row-actions">
+                                    <form asp-action="Move" asp-route-id="@item.Id" method="post" class="rm-row-action-form">
+                                        <input type="hidden" name="up" value="true" />
+                                        <button type="submit" class="rm-icon-button" title="Đưa lên trước" aria-label="Đưa lên trước" disabled="@(i == 0)">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+                                        </button>
+                                    </form>
+                                    <form asp-action="Move" asp-route-id="@item.Id" method="post" class="rm-row-action-form">
+                                        <input type="hidden" name="up" value="false" />
+                                        <button type="submit" class="rm-icon-button" title="Đưa xuống sau" aria-label="Đưa xuống sau" disabled="@(i == sec.Items.Count - 1)">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                        </button>
+                                    </form>
+                                    <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="rm-row-action-form">
+                                        <input type="hidden" name="isActive" value="@(item.IsActive ? "false" : "true")" />
+                                        <button type="submit" class="rm-icon-button @(item.IsActive ? "" : "rm-icon-locked")" title="@toggleTitle" aria-label="@toggleTitle">
+                                            <partial name="_LockIcon" model="item.IsActive" />
+                                        </button>
+                                    </form>
+                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="rm-row-action-form"
+                                          onsubmit="return confirm('Xóa banner này? Ảnh sẽ bị xóa hẳn.');">
+                                        <button type="submit" class="rm-icon-button rm-icon-danger" title="Xóa banner" aria-label="Xóa banner">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

@@ -8,8 +8,8 @@ namespace RentMate.Core.Models
 
         public bool IsActive { get; set; } = true;
 
-        // Tên icon hiển thị trên app (smartphone, laptop, camera...), danh sách trong CategoryIcons
-        public string? Icon { get; set; }
+        // Ảnh đại diện danh mục quản trị tải lên (ô danh mục trên app), đường dẫn tương đối hoặc URL Cloudinary
+        public string? ImageUrl { get; set; }
 
         // Danh mục chỉ có 2 cấp: null là danh mục cha, có giá trị là danh mục con
         public int? ParentCategoryId { get; set; }
