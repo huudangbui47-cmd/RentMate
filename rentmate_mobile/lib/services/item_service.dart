@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart' show DateTimeRange, DateUtils;
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
@@ -135,6 +136,21 @@ class ItemService {
     if (res.statusCode == 404) throw Exception(tr('Đồ này không còn trên RentMate'));
     if (res.statusCode != 200) throw Exception(tr('Không tải được thông tin đồ ({0})', [res.statusCode]));
     return Item.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Các khoảng ngày đã có khách thuê (từ hôm nay trở đi) để chặn trên lịch.
+  Future<List<DateTimeRange>> getBookedDates(int itemId) async {
+    final res = await http.get(Uri.parse('$apiBaseUrl/api/Items/$itemId/booked-dates'));
+    if (res.statusCode != 200) {
+      throw Exception(tr('Không kiểm tra được lịch thuê ({0})', [res.statusCode]));
+    }
+    final list = jsonDecode(res.body) as List;
+    return list.map((e) {
+      final j = e as Map<String, dynamic>;
+      final start = DateUtils.dateOnly(DateTime.parse(j['startDate'] as String));
+      final end = DateUtils.dateOnly(DateTime.parse(j['endDate'] as String));
+      return DateTimeRange(start: start, end: end.isBefore(start) ? start : end);
+    }).toList();
   }
 
   /// Danh mục đang hoạt động, mỗi danh mục cha đứng trước các danh mục con của nó.

@@ -15,12 +15,6 @@ import 'item_detail_screen.dart';
 import 'main_shell.dart';
 import 'notifications_screen.dart';
 
-/// Trang chủ đúng 3 lớp chuẩn ảnh mẫu Behance:
-/// 1. Lớp dưới cùng (đứng cứng full cả màn hình): ảnh nền động từ AdminSite → Banner trang chủ (`BannerCenter`)
-///    + tiêu đề "Tìm đồ bạn cần thuê". Không di chuyển khi người dùng cuộn danh sách.
-/// 2. Lớp giữa (cuộn mượt lên xuống): hộp trắng bo góc chừa khoảng hở 2 bên (`12px`) nên luôn lộ ảnh nền phía sau,
-///    lúc mới mở hiện nửa trên là background và nửa dưới là hộp Danh mục + sản phẩm.
-/// 3. Lớp trên cùng: thanh vị trí + nút chuông tròn ở đỉnh và thanh menu điều hướng dưới của `MainShell`.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -90,24 +84,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final sort = _catalog.hasPersonalScore ? 'forYou' : 'popular';
     final items = _catalog.apply(ItemFilter(sort: sort));
     final newest = _catalog.apply(ItemFilter(sort: 'newest'));
-    final heroFallbackUrl = items.where((i) => i.imageUrl != null).firstOrNull?.imageUrl;
-
-    // Lúc mới mở: ~44% trên lộ nền đứng cứng + tiêu đề, ~56% dưới là hộp trắng Danh mục & sản phẩm
-    final heroGap = (screenH * 0.44 - headerBottom).clamp(155.0, 285.0);
 
     return Scaffold(
       backgroundColor: AppColors.heroTop,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // LỚP 1: Background động full cả màn hình + tiêu đề đứng cứng (không cuộn theo danh sách)
-          Positioned.fill(
-            child: ValueListenableBuilder<List<String>>(
-              valueListenable: BannerCenter.banners,
-              builder: (_, banners, _) => _fixedBackground(banners, heroFallbackUrl, topPad, screenH),
-            ),
-          ),
-          // LỚP 2: Hộp trắng Danh mục & sản phẩm chừa khoảng hở 2 bên (12px), trượt mượt lên xuống trên nền cứng
+          // Hộp trắng Danh mục & sản phẩm nằm ngay dưới thanh vị trí
           Positioned(
             top: headerBottom,
             left: 0,
@@ -118,11 +101,11 @@ class _HomeScreenState extends State<HomeScreen> {
               onRefresh: _load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.only(top: heroGap, bottom: navPillSpace(context) + 12),
+                padding: EdgeInsets.only(top: 12, bottom: navPillSpace(context) + 12),
                 children: [
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 12),
-                    constraints: BoxConstraints(minHeight: screenH * 0.56),
+                    constraints: BoxConstraints(minHeight: (screenH - headerBottom - 36).clamp(320.0, screenH)),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
@@ -135,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // LỚP 3 (đỉnh trang): Thanh vị trí + nút chuông tròn luôn nổi và bấm được
+          // Thanh vị trí + nút chuông tròn ở đỉnh trang
           Positioned(
             top: topPad + 8,
             left: pagePadding,
@@ -157,72 +140,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  /// Nền đứng cứng full cả màn hình:
-  /// - Quản trị có tải ảnh trong "Banner trang chủ" → hiện full cả màn hình (`BoxFit.cover`), luôn lộ ở nửa trên và 2 mép bên.
-  /// - Chưa có ảnh quản trị → nền chuyển sáng #EBEAE6 kèm ảnh tách nền món đồ nổi bật ở phần trên phải.
-  Widget _fixedBackground(List<String> banners, String? fallbackItemUrl, double topPad, double screenH) {
-    final hasAdminBg = banners.isNotEmpty;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (hasAdminBg)
-          UbiHeroImages(urls: banners, background: AppColors.heroTop, fullBleed: true)
-        else
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [AppColors.heroTop, AppColors.heroBottom, Color(0xFFECEBE7)],
-              ),
-            ),
-          ),
-        if (hasAdminBg)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topPad + 160,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.52),
-                    Colors.white.withValues(alpha: 0.14),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (!hasAdminBg && fallbackItemUrl != null)
-          Positioned(
-            right: -10,
-            top: topPad + 118,
-            height: (screenH * 0.27).clamp(165.0, 240.0),
-            width: MediaQuery.sizeOf(context).width * 0.66,
-            child: CutoutImage(
-              fallbackItemUrl,
-              background: AppColors.heroTop,
-              alignment: Alignment.centerRight,
-            ),
-          ),
-        // Tiêu đề lớn nâng tầm chuẩn Title Case nằm trên lớp nền đứng cứng
-        Positioned(
-          left: pagePadding,
-          top: topPad + 66,
-          right: pagePadding,
-          child: Text(
-            tr('Thuê Thông Minh,\nSống Thảnh Thơi'),
-            style: kHead(28, weight: FontWeight.w500, lh: 35),
-          ),
-        ),
-      ],
     );
   }
 

@@ -32,7 +32,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   late Future<(Item, String?)> _future = _load();
   bool _guest = false;
   DateTimeRange? _range;
-  int _previewDays = 7;
   bool _moreDescription = false;
   DateTime? _ownerJoined;
   List<Item> _similar = [];
@@ -97,7 +96,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   void _soon(String what) => showSnack(context, tr('{0} sẽ có trong bản cập nhật tới.', [what]));
 
   Future<void> _pickDates(Item item) async {
-    final picked = await SelectDateScreen.open(context, initial: _range, rentFor: item.rentFor);
+    final picked = await SelectDateScreen.open(context, itemId: item.id, initial: _range, rentFor: item.rentFor);
     if (picked != null) {
       setState(() {
         _range = picked;
@@ -110,7 +109,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       requireLogin(context, tr('thuê đồ'));
       return;
     }
-    final range = _range ?? await SelectDateScreen.open(context, rentFor: item.rentFor);
+    final range = _range ?? await SelectDateScreen.open(context, itemId: item.id, rentFor: item.rentFor);
     if (range == null || !mounted) return;
     setState(() {
       _range = range;
@@ -206,8 +205,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                       '${formatVnd(item.pricePerDay)} ${tr('/ ngày')}',
                       style: kText(14.5, FontWeight.w400, color: AppColors.muted),
                     ),
-                    const SizedBox(height: 16),
-                    _dayChips(item),
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -314,83 +311,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           ),
         ),
         _bottomBar(item, mine, rented, canRent),
-      ],
-    );
-  }
-
-  /// Hàng 5 ô chọn số ngày chuẩn Board 3 trái: bo 12, ô đang chọn nền cam rất nhạt #FFF5EF + viền cam #FF5C00.
-  Widget _dayChips(Item item) {
-    final options = {1, 3, 7, item.hasDeal ? item.discountMinDays : 14, 30}.toList()..sort();
-    final days = options.contains(_previewDays) ? _previewDays : options.first;
-    final discount = item.discountFor(days);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            for (var i = 0; i < options.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _previewDays = options[i]),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      color: options[i] == days ? const Color(0xFFFFF5EF) : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: options[i] == days ? AppColors.primary : AppColors.border,
-                        width: options[i] == days ? 1.6 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${options[i]}',
-                          style: kHead(
-                            14.5,
-                            weight: FontWeight.w700,
-                            color: options[i] == days ? AppColors.primary : AppColors.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          tr('ngày'),
-                          style: kText(
-                            11,
-                            options[i] == days ? FontWeight.w600 : FontWeight.w400,
-                            color: options[i] == days ? AppColors.primary : AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: tr('Thuê {0} ngày: ', [days])),
-              TextSpan(text: formatVnd(item.rentFor(days)), style: kHead(14, weight: FontWeight.w700)),
-              if (discount > 0)
-                TextSpan(
-                  text: '  ${tr('giảm {0}', [formatVnd(discount)])}',
-                  style: kText(12.5, FontWeight.w600, color: AppColors.primary),
-                ),
-              if (discount == 0 && item.hasDeal)
-                TextSpan(
-                  text: '  ${tr('-{0}% khi thuê từ {1} ngày', [item.discountPercent, item.discountMinDays])}',
-                  style: kText(12.5, FontWeight.w500, color: AppColors.primary),
-                ),
-            ],
-          ),
-          style: kText(13, FontWeight.w400, color: AppColors.muted),
-        ),
       ],
     );
   }

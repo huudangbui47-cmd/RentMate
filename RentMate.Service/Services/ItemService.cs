@@ -101,6 +101,28 @@ namespace RentMate.Service.Services
                 .FirstOrDefaultAsync();
         }
 
+        // Các khoảng ngày đã có người thuê chắc chắn (khớp điều kiện chặn trùng lịch khi tạo đơn)
+        public async Task<List<BookedDateRangeDto>> GetBookedDatesAsync(int itemId)
+        {
+            var today = DateTime.UtcNow.Date;
+
+            return await _unitOfWork.Rentals
+                .BuildQuery(r =>
+                    r.ItemId == itemId &&
+                    (r.Status == RentalStatus.Approved ||
+                     r.Status == RentalStatus.WaitingForPickup ||
+                     r.Status == RentalStatus.Rented ||
+                     r.Status == RentalStatus.Overdue) &&
+                    r.EndDate >= today)
+                .OrderBy(r => r.StartDate)
+                .Select(r => new BookedDateRangeDto
+                {
+                    StartDate = r.StartDate,
+                    EndDate = r.EndDate
+                })
+                .ToListAsync();
+        }
+
         // =========================
         // ĐỒ CỦA TÔI
         // =========================

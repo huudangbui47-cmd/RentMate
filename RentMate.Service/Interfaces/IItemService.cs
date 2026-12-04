@@ -12,6 +12,9 @@ namespace RentMate.Service.Interfaces
         // viewerId: người đang xem; chủ đồ xem được cả đồ chưa duyệt của mình
         Task<ItemDto?> GetByIdAsync(int id, string? viewerId = null);
 
+        // Các khoảng ngày đã có khách thuê (Approved / WaitingForPickup / Rented) từ hôm nay trở đi
+        Task<List<BookedDateRangeDto>> GetBookedDatesAsync(int itemId);
+
         Task<List<ItemDto>> GetMyItemsAsync(string ownerId);
 
         Task<ItemDto> CreateAsync(

@@ -57,6 +57,13 @@ namespace RentMate.Api.Controllers
             return Ok(item);
         }
 
+        // GET: api/items/5/booked-dates  (các khoảng ngày đã có khách thuê để chặn trên lịch)
+        [HttpGet("{id}/booked-dates")]
+        public async Task<IActionResult> GetBookedDates(int id)
+        {
+            return Ok(await _itemService.GetBookedDatesAsync(id));
+        }
+
         // POST: api/items
         [Authorize]
         [HttpPost]

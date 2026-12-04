@@ -10,12 +10,18 @@ Future<DateTimeRange?> showRangeCalendar(
   required DateTime firstDate,
   required DateTime lastDate,
   DateTimeRange? initial,
+  List<DateTimeRange> bookedRanges = const [],
 }) {
   return showModalBottomSheet<DateTimeRange>(
     context: context,
     isScrollControlled: true,
     builder: (_) => SafeArea(
-      child: _RangeCalendar(firstDate: firstDate, lastDate: lastDate, initial: initial),
+      child: _RangeCalendar(
+        firstDate: firstDate,
+        lastDate: lastDate,
+        initial: initial,
+        bookedRanges: bookedRanges,
+      ),
     ),
   );
 }
@@ -23,7 +29,13 @@ Future<DateTimeRange?> showRangeCalendar(
 class _RangeCalendar extends StatefulWidget {
   final DateTime firstDate, lastDate;
   final DateTimeRange? initial;
-  const _RangeCalendar({required this.firstDate, required this.lastDate, this.initial});
+  final List<DateTimeRange> bookedRanges;
+  const _RangeCalendar({
+    required this.firstDate,
+    required this.lastDate,
+    this.initial,
+    this.bookedRanges = const [],
+  });
 
   @override
   State<_RangeCalendar> createState() => _RangeCalendarState();
@@ -37,9 +49,14 @@ class _RangeCalendarState extends State<_RangeCalendar> {
   bool get _canPrev => _month.isAfter(DateTime(widget.firstDate.year, widget.firstDate.month));
   bool get _canNext => _month.isBefore(DateTime(widget.lastDate.year, widget.lastDate.month));
 
+  bool _isBooked(DateTime d) => widget.bookedRanges.any((r) => !d.isBefore(r.start) && !d.isAfter(r.end));
+
+  bool _hasBookedBetween(DateTime start, DateTime end) =>
+      widget.bookedRanges.any((r) => !start.isAfter(r.end) && !end.isBefore(r.start));
+
   void _tap(DateTime day) {
     setState(() {
-      if (_start == null || _end != null || day.isBefore(_start!)) {
+      if (_start == null || _end != null || day.isBefore(_start!) || _hasBookedBetween(_start!, day)) {
         _start = day;
         _end = null;
       } else {
@@ -128,6 +145,16 @@ class _RangeCalendarState extends State<_RangeCalendar> {
             physics: const NeverScrollableScrollPhysics(),
             children: [for (final d in cells) d == null ? const SizedBox() : _day(d)],
           ),
+          if (widget.bookedRanges.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                tr('Ngày gạch ngang đã có khách thuê'),
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
@@ -161,16 +188,20 @@ class _RangeCalendarState extends State<_RangeCalendar> {
   }
 
   Widget _day(DateTime d) {
-    final disabled = d.isBefore(widget.firstDate) || d.isAfter(widget.lastDate);
-    final isEdge = (_start != null && DateUtils.isSameDay(d, _start)) || (_end != null && DateUtils.isSameDay(d, _end));
-    final inside = _start != null && _end != null && d.isAfter(_start!) && d.isBefore(_end!);
+    final booked = _isBooked(d);
+    final disabled = d.isBefore(widget.firstDate) || d.isAfter(widget.lastDate) || booked;
+    final isEdge =
+        !booked && ((_start != null && DateUtils.isSameDay(d, _start)) || (_end != null && DateUtils.isSameDay(d, _end)));
+    final inside = !booked && _start != null && _end != null && d.isAfter(_start!) && d.isBefore(_end!);
     return GestureDetector(
       onTap: disabled ? null : () => _tap(d),
       child: Container(
         margin: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isEdge ? AppColors.primary : (inside ? AppColors.segment : null),
+          color: isEdge
+              ? AppColors.primary
+              : (inside ? AppColors.segment : (booked ? AppColors.divider : null)),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -179,6 +210,7 @@ class _RangeCalendarState extends State<_RangeCalendar> {
             fontSize: 15,
             color: isEdge ? Colors.white : (disabled ? const Color(0xFFBFC3C9) : AppColors.ink),
             fontWeight: isEdge ? FontWeight.w600 : FontWeight.w400,
+            decoration: booked ? TextDecoration.lineThrough : null,
           ),
         ),
       ),

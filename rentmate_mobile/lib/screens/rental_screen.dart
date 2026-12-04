@@ -27,6 +27,7 @@ class _RentalScreenState extends State<RentalScreen> {
   final _phone = TextEditingController();
   final _street = TextEditingController();
   late DateTimeRange? _range = widget.initialRange;
+  List<DateTimeRange> _bookedRanges = const [];
   bool _loading = false;
   WalletSummary? _wallet;
 
@@ -62,6 +63,16 @@ class _RentalScreenState extends State<RentalScreen> {
           if (_phone.text.isEmpty) _phone.text = p.phoneNumber;
         })
         .catchError((_) {});
+    // Lấy các ngày đã có khách thuê để chặn ngay trên lịch
+    ItemService()
+        .getBookedDates(widget.item.id)
+        .then((ranges) {
+          if (!mounted) return;
+          setState(() {
+            _bookedRanges = ranges;
+          });
+        })
+        .catchError((_) {});
   }
 
   @override
@@ -76,6 +87,18 @@ class _RentalScreenState extends State<RentalScreen> {
   int get _days => _range == null ? 0 : _range!.end.difference(_range!.start).inDays + 1;
 
   Future<void> _pickDates() async {
+    // Luôn lấy lại lịch đã thuê mới nhất mỗi khi mở lịch
+    try {
+      final latest = await ItemService().getBookedDates(widget.item.id);
+      if (!mounted) return;
+      setState(() {
+        _bookedRanges = latest;
+      });
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e), error: true);
+      return;
+    }
+    if (!mounted) return;
     final today = DateUtils.dateOnly(DateTime.now());
     final picked = await showRangeCalendar(
       context,
@@ -83,6 +106,7 @@ class _RentalScreenState extends State<RentalScreen> {
       // Khớp giới hạn của Api: bắt đầu trong 90 ngày tới, mỗi đơn tối đa 30 ngày
       lastDate: today.add(Duration(days: AppConfig.maxDaysAhead + AppConfig.maxRentalDays - 1)),
       initial: _range,
+      bookedRanges: _bookedRanges,
     );
     if (picked != null) setState(() => _range = picked);
   }

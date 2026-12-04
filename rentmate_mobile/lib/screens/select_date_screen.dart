@@ -9,17 +9,22 @@ import '../widgets/kit.dart';
 /// Chọn ngày nhận – ngày trả, theo khung "Select Date" (Figma 1:8246).
 /// RentMate thuê theo ngày nên bỏ 2 thanh kéo giờ của mẫu, thay bằng dòng tóm tắt số ngày và tiền thuê.
 class SelectDateScreen extends StatefulWidget {
+  final int? itemId;
   final DateTimeRange? initial;
   final num Function(int days)? rentFor; // có thì hiện tạm tính tiền thuê (đã trừ ưu đãi)
-  const SelectDateScreen({super.key, this.initial, this.rentFor});
+  const SelectDateScreen({super.key, this.itemId, this.initial, this.rentFor});
 
   /// Mở màn hình, trả về khoảng ngày đã chọn (null nếu quay lại).
-  static Future<DateTimeRange?> open(BuildContext context, {DateTimeRange? initial, num Function(int)? rentFor}) =>
-      Navigator.of(context).push<DateTimeRange>(
-        MaterialPageRoute(
-          builder: (_) => SelectDateScreen(initial: initial, rentFor: rentFor),
-        ),
-      );
+  static Future<DateTimeRange?> open(
+    BuildContext context, {
+    int? itemId,
+    DateTimeRange? initial,
+    num Function(int)? rentFor,
+  }) => Navigator.of(context).push<DateTimeRange>(
+    MaterialPageRoute(
+      builder: (_) => SelectDateScreen(itemId: itemId, initial: initial, rentFor: rentFor),
+    ),
+  );
 
   @override
   State<SelectDateScreen> createState() => _SelectDateScreenState();
@@ -30,6 +35,43 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
   late DateTime? _start = widget.initial?.start;
   late DateTime? _end = widget.initial?.end;
   late DateTime _month = DateTime((_start ?? _today).year, (_start ?? _today).month);
+  List<DateTimeRange> _bookedRanges = const [];
+  bool _loadingBooked = false;
+  String? _bookedError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.itemId != null) {
+      _loadBookedDates();
+    }
+  }
+
+  Future<void> _loadBookedDates() async {
+    setState(() {
+      _loadingBooked = true;
+      _bookedError = null;
+    });
+    try {
+      final ranges = await ItemService().getBookedDates(widget.itemId!);
+      if (!mounted) return;
+      setState(() {
+        _bookedRanges = ranges;
+        _loadingBooked = false;
+        // Nếu khoảng ngày chọn sẵn trùng ngày đã có khách thuê thì bỏ chọn để khách chọn lại
+        if (_start != null && _hasBookedBetween(_start!, _end ?? _start!)) {
+          _start = null;
+          _end = null;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingBooked = false;
+        _bookedError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
 
   // Khớp giới hạn của Api: bắt đầu trong N ngày tới, mỗi đơn tối đa M ngày
   DateTime get _lastStart => _today.add(Duration(days: AppConfig.maxDaysAhead));
@@ -40,8 +82,13 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
 
   int get _days => _start == null ? 0 : (_end ?? _start!).difference(_start!).inDays + 1;
 
+  bool _isBooked(DateTime d) => _bookedRanges.any((r) => !d.isBefore(r.start) && !d.isAfter(r.end));
+
+  bool _hasBookedBetween(DateTime start, DateTime end) =>
+      _bookedRanges.any((r) => !start.isAfter(r.end) && !end.isBefore(r.start));
+
   bool _disabled(DateTime d) {
-    if (d.isBefore(_today) || d.isAfter(_lastDay)) return true;
+    if (d.isBefore(_today) || d.isAfter(_lastDay) || _isBooked(d)) return true;
     // Đang chọn ngày trả: không quá số ngày tối đa của một đơn
     if (_start != null && _end == null && !d.isBefore(_start!)) {
       return d.difference(_start!).inDays + 1 > AppConfig.maxRentalDays;
@@ -51,7 +98,7 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
 
   void _tap(DateTime d) {
     setState(() {
-      if (_start == null || _end != null || d.isBefore(_start!)) {
+      if (_start == null || _end != null || d.isBefore(_start!) || _hasBookedBetween(_start!, d)) {
         _start = d;
         _end = null;
       } else {
@@ -133,7 +180,30 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
             child: RcCard(
               margin: const EdgeInsets.symmetric(horizontal: pagePadding),
               padding: EdgeInsets.zero,
-              child: ListView(
+              child: _loadingBooked
+                  ? const Center(child: CircularProgressIndicator())
+                  : _bookedError != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _bookedError!,
+                              textAlign: TextAlign.center,
+                              style: kText(14, FontWeight.w400, color: AppColors.muted),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _loadBookedDates,
+                              child: Text(tr('Thử lại')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 children: [
                   // Ô tháng trắng bo 10: mũi tên hai bên, tên tháng ở giữa
@@ -181,6 +251,13 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Row(children: [for (var c = 0; c < 7; c++) Expanded(child: _cell(cells[r * 7 + c], c))]),
                     ),
+                  if (_bookedRanges.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      tr('Ngày gạch ngang đã có khách thuê'),
+                      style: kText(12, FontWeight.w400, color: AppColors.muted),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -221,7 +298,7 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                   width: double.infinity,
                   child: KitButton(
                     tr('Lưu'),
-                    onPressed: _start == null
+                    onPressed: _start == null || _loadingBooked || _bookedError != null
                         ? null
                         : () => Navigator.pop(context, DateTimeRange(start: _start!, end: _end ?? _start!)),
                   ),
@@ -292,11 +369,12 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
 
   Widget _cell(DateTime d, int col) {
     final inMonth = d.month == _month.month;
+    final booked = inMonth && _isBooked(d);
     final disabled = !inMonth || _disabled(d);
-    final isStart = _start != null && DateUtils.isSameDay(d, _start);
-    final isEnd = _end != null && DateUtils.isSameDay(d, _end);
+    final isStart = !booked && _start != null && DateUtils.isSameDay(d, _start);
+    final isEnd = !booked && _end != null && DateUtils.isSameDay(d, _end);
     final edge = isStart || isEnd;
-    final inside = _start != null && _end != null && d.isAfter(_start!) && d.isBefore(_end!);
+    final inside = !booked && _start != null && _end != null && d.isAfter(_start!) && d.isBefore(_end!);
     final hasRange = _start != null && _end != null && !DateUtils.isSameDay(_start, _end);
     return GestureDetector(
       onTap: disabled ? null : () => _tap(d),
@@ -322,6 +400,12 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                   ],
                 ),
               ),
+            if (booked)
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: AppColors.divider, shape: BoxShape.circle),
+              ),
             if (edge && inMonth)
               Container(
                 width: 44,
@@ -336,10 +420,12 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                 lh: 24,
                 color: edge && inMonth
                     ? Colors.white
+                    : booked
+                    ? AppColors.muted
                     : disabled
                     ? AppColors.ink.withValues(alpha: 0.1)
                     : AppColors.ink,
-              ),
+              ).copyWith(decoration: booked ? TextDecoration.lineThrough : null),
             ),
           ],
         ),
