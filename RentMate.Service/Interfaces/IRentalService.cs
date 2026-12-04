@@ -47,8 +47,14 @@ namespace RentMate.Service.Interfaces
 
         Task<bool> DisputeAsync(int rentalId, string renterId, string reason);
 
-        // Trang quản trị: phân xử khiếu nại
+        // Trang quản trị: phân xử khiếu nại & ví tạm giữ (Admin + Manager)
         Task ResolveDisputeAsync(int rentalId, decimal damageAmount, string? note, string adminId, string ipAddress);
+
+        Task<EscrowListViewModel> SearchEscrowAsync(string? filter, string? searchTerm, int page = 1);
+
+        Task ApprovePenaltyAsync(int rentalId, string? note, string actorUserId, string ipAddress);
+
+        Task RequestRenegotiatePenaltyAsync(int rentalId, string reason, string actorUserId, string ipAddress);
 
         // Trang quản trị
         Task<RentalListViewModel> SearchAsync(string? searchTerm, RentalStatus? status, int page = 1);

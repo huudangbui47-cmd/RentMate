@@ -72,6 +72,7 @@ builder.Services.AddScoped<IBannerService, BannerService>();
 builder.Services.AddScoped<IItemService, ItemService>();
 builder.Services.AddScoped<IRentalService, RentalService>();
 builder.Services.AddScoped<IWalletService, WalletService>();
+builder.Services.AddScoped<IPlatformWalletService, PlatformWalletService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 // Có mục "Cloudinary" trong appsettings thì ảnh (avatar quản trị, banner) lưu lên Cloudinary như Api;
 // không có thì lưu ổ cứng (wwwroot/uploads, shared-uploads) như cũ

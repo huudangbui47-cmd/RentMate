@@ -5,9 +5,8 @@ using RentMate.Service.Interfaces;
 
 namespace RentMate.AdminSite.Areas.Management.Controllers
 {
-    // Liên quan tiền thật nên chỉ Admin xử lý
     [Area("Management")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager")]
     public class WalletController : ManagementControllerBase
     {
         private readonly IWalletService _walletService;

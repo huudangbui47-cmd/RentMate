@@ -1,0 +1,224 @@
+@model PlatformWalletViewModel
+
+@{
+    ViewData["Title"] = "Ví sàn (Phí nền tảng)";
+    bool isFiltered = !string.IsNullOrWhiteSpace(Model.TypeFilter) || !string.IsNullOrWhiteSpace(Model.SearchTerm);
+}
+
+<div class="page-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3>Ví sàn</h3>
+            <p class="text-muted mb-0">
+                Theo dõi phí nền tảng thu được từ các đơn thuê đã hoàn tất và quản lý rút tiền về tài khoản quản trị.
+            </p>
+        </div>
+        <button type="button"
+                class="btn btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#platformWithdrawModal"
+                @(Model.AvailableBalance <= 0 ? "disabled" : null)>
+            <i class="ti ti-cash-banknote me-1"></i>Rút tiền
+        </button>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="sq-kpi">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico green"><i class="ti ti-building-bank"></i></span>
+                <span class="sq-kpi-label">Số dư ví sàn khả dụng</span>
+            </div>
+            <div class="sq-kpi-val">@Model.AvailableBalance.ToString("N0")<span class="fs-4 fw-semibold ms-1">đ</span></div>
+            <div class="sq-kpi-foot">
+                <span class="sq-trend up">Có thể rút</span>
+                <span>Chỉ quản trị viên truy cập</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="sq-kpi">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico teal"><i class="ti ti-trending-up"></i></span>
+                <span class="sq-kpi-label">Tổng phí sàn đã thu</span>
+            </div>
+            <div class="sq-kpi-val">@Model.TotalEarned.ToString("N0")<span class="fs-4 fw-semibold ms-1">đ</span></div>
+            <div class="sq-kpi-foot">
+                <span class="sq-trend teal">@Model.CompletedRentalCount đơn hoàn tất</span>
+                <span>Khớp doanh thu Dashboard</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="sq-kpi">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico amber"><i class="ti ti-arrow-up-right-circle"></i></span>
+                <span class="sq-kpi-label">Tổng đã rút</span>
+            </div>
+            <div class="sq-kpi-val">@Model.TotalWithdrawn.ToString("N0")<span class="fs-4 fw-semibold ms-1">đ</span></div>
+            <div class="sq-kpi-foot">
+                <span class="sq-trend warn">@Model.WithdrawCount lần rút</span>
+                <span>Đã ghi nhận vào sổ ví</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form method="get" asp-action="Index" class="admin-toolbar">
+    <div class="admin-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Tìm mã đơn, tên đồ, khách thuê, ghi chú..." autocomplete="off" />
+    </div>
+    <div class="admin-filterbar">
+        <select name="typeFilter" class="form-select" onchange="this.form.submit()">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.TypeFilter))">Tất cả giao dịch</option>
+            <option value="income" selected="@(Model.TypeFilter == "income")">Phí sàn đơn thuê</option>
+            <option value="withdraw" selected="@(Model.TypeFilter == "withdraw")">Rút tiền ví sàn</option>
+        </select>
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+        @if (isFiltered)
+        {
+            <a asp-action="Index" class="admin-clear-link">Xóa lọc</a>
+        }
+    </div>
+</form>
+
+<div class="card admin-table-card">
+    <div class="table-responsive admin-table-responsive">
+        <table class="table admin-table">
+            <thead>
+                <tr>
+                    <th>Loại giao dịch</th>
+                    <th>Chi tiết nguồn / Tài khoản nhận</th>
+                    <th>Thời điểm</th>
+                    <th class="text-end">Biến động</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Entries.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-center text-muted py-4">Chưa có giao dịch nào trong ví sàn.</td></tr>
+                }
+                @foreach (var entry in Model.Entries)
+                {
+                    <tr>
+                        <td>
+                            <span class="admin-badge @(entry.IsIncome ? "admin-badge-success" : "admin-badge-warning")">
+                                @entry.TypeText
+                            </span>
+                            @if (entry.IsIncome && entry.RentalId.HasValue)
+                            {
+                                <div>
+                                    <a asp-controller="Rental" asp-action="Details" asp-route-id="@entry.RentalId.Value" class="small text-decoration-none">
+                                        Đơn #@entry.RentalId.Value
+                                    </a>
+                                </div>
+                            }
+                            else if (entry.TransactionId.HasValue)
+                            {
+                                <div><small class="text-muted">GD #@entry.TransactionId.Value</small></div>
+                            }
+                        </td>
+                        <td>
+                            @if (entry.IsIncome)
+                            {
+                                <div class="fw-semibold">@entry.ItemName</div>
+                                <small class="text-muted">
+                                    Khách thuê: <strong>@entry.RenterName</strong> · Chủ đồ: @entry.OwnerName
+                                </small>
+                                @if (entry.RentalTotalPrice.HasValue && entry.PlatformFeeRate.HasValue)
+                                {
+                                    <div>
+                                        <small class="text-muted">
+                                            Tiền thuê: @entry.RentalTotalPrice.Value.ToString("N0") đ · Phí @((entry.PlatformFeeRate.Value * 100).ToString("0.##"))%
+                                        </small>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="fw-semibold">@entry.Note</div>
+                                @if (!string.IsNullOrWhiteSpace(entry.ActorName))
+                                {
+                                    <small class="text-muted">Thực hiện bởi: @entry.ActorName</small>
+                                }
+                            }
+                        </td>
+                        <td class="text-muted text-nowrap">
+                            @entry.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </td>
+                        <td class="text-end fw-semibold text-nowrap @(entry.IsIncome ? "text-success" : "text-danger")">
+                            @(entry.IsIncome ? "+" : "")@entry.Amount.ToString("N0") đ
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang" class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+        @for (int i = 1; i <= Model.TotalPages; i++)
+        {
+            <a asp-action="Index"
+               asp-route-page="@i"
+               asp-route-typeFilter="@Model.TypeFilter"
+               asp-route-searchTerm="@Model.SearchTerm"
+               class="btn @(Model.Page == i ? "btn-primary" : "btn-outline-primary")"
+               aria-current="@(Model.Page == i ? "page" : null)">@i</a>
+        }
+    </nav>
+}
+
+<div class="modal fade" id="platformWithdrawModal" tabindex="-1" aria-labelledby="platformWithdrawTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="Withdraw" method="post" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="platformWithdrawTitle">Rút tiền từ ví sàn</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-light border mb-3 py-2">
+                    Số dư khả dụng: <strong class="text-success">@Model.AvailableBalance.ToString("N0") đ</strong>
+                </div>
+                <div class="mb-3">
+                    <label for="withdrawAmount" class="form-label">Số tiền rút (đ)</label>
+                    <input id="withdrawAmount"
+                           name="amount"
+                           type="number"
+                           class="form-control"
+                           min="1"
+                           max="@((long)Model.AvailableBalance)"
+                           step="1"
+                           value="@((long)Model.AvailableBalance)"
+                           required />
+                </div>
+                <div class="mb-3">
+                    <label for="withdrawBankName" class="form-label">Ngân hàng nhận</label>
+                    <input id="withdrawBankName" name="bankName" class="form-control" maxlength="100" placeholder="Ví dụ: Vietcombank, MB Bank..." required />
+                </div>
+                <div class="mb-3">
+                    <label for="withdrawBankAccountNumber" class="form-label">Số tài khoản</label>
+                    <input id="withdrawBankAccountNumber" name="bankAccountNumber" class="form-control" maxlength="50" required />
+                </div>
+                <div class="mb-3">
+                    <label for="withdrawBankAccountName" class="form-label">Tên chủ tài khoản</label>
+                    <input id="withdrawBankAccountName" name="bankAccountName" class="form-control" maxlength="100" required />
+                </div>
+                <div class="mb-0">
+                    <label for="withdrawNote" class="form-label">Ghi chú (không bắt buộc)</label>
+                    <textarea id="withdrawNote" name="note" class="form-control" rows="2" maxlength="200" placeholder="Ví dụ: Rút doanh thu phí sàn tháng 12"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary">Xác nhận rút tiền</button>
+            </div>
+        </form>
+    </div>
+</div>

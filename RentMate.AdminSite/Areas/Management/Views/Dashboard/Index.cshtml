@@ -98,7 +98,7 @@
     </div>
 
     <div class="col-sm-6 col-xl-3">
-        <a class="sq-kpi" asp-controller="Payment" asp-action="Index">
+        <a class="sq-kpi" asp-controller="@(User.IsInRole("Admin") ? "PlatformWallet" : "Payment")" asp-action="Index">
             <div class="sq-kpi-top">
                 <span class="sq-kpi-ico green"><i class="ti ti-trending-up"></i></span>
                 <span class="sq-kpi-label">Doanh thu nền tảng</span>

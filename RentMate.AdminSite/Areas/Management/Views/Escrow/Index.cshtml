@@ -1,0 +1,242 @@
+@model EscrowListViewModel
+
+@{
+    ViewData["Title"] = "Ví tạm giữ (Escrow)";
+    bool isFiltered = !string.IsNullOrWhiteSpace(Model.Filter) || !string.IsNullOrWhiteSpace(Model.SearchTerm);
+
+    string BadgeClass(RentalStatus status) => status switch
+    {
+        RentalStatus.Disputed => "admin-badge-danger",
+        RentalStatus.DamageClaimed => "admin-badge-warning",
+        RentalStatus.Overdue => "admin-badge-danger",
+        RentalStatus.Rented => "admin-badge-primary",
+        _ => "admin-badge-info"
+    };
+}
+
+<div class="page-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3>Ví tạm giữ (Escrow)</h3>
+            <p class="text-muted mb-0">
+                Theo dõi tiền thuê &amp; tiền cọc đang tạm giữ cho các đơn đã thanh toán. Chỉ can thiệp xử lý khi phát sinh mâu thuẫn phạt cọc giữa chủ đồ và khách thuê.
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="sq-kpi">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico blue"><i class="ti ti-shield-lock"></i></span>
+                <span class="sq-kpi-label">Tổng tiền đang tạm giữ</span>
+            </div>
+            <div class="sq-kpi-val">@Model.TotalHeldAmount.ToString("N0")<span class="fs-4 fw-semibold ms-1">đ</span></div>
+            <div class="sq-kpi-foot">
+                <span>Tiền thuê: <strong>@Model.TotalRentalHeld.ToString("N0") đ</strong> · Cọc: <strong>@Model.TotalDepositHeld.ToString("N0") đ</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="sq-kpi">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico teal"><i class="ti ti-receipt"></i></span>
+                <span class="sq-kpi-label">Đơn đang giữ tiền</span>
+            </div>
+            <div class="sq-kpi-val">@Model.HeldRentalCount.ToString("N0")</div>
+            <div class="sq-kpi-foot">
+                <span class="sq-trend teal">Đang hoạt động</span>
+                <span>Tự động giải ngân khi hoàn tất</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <a class="sq-kpi" asp-action="Index" asp-route-filter="conflict">
+            <div class="sq-kpi-top">
+                <span class="sq-kpi-ico @(Model.ConflictCount > 0 ? "amber" : "green")"><i class="ti ti-scale"></i></span>
+                <span class="sq-kpi-label">Mâu thuẫn phạt cọc</span>
+                <i class="ti ti-arrow-up-right sq-kpi-arrow"></i>
+            </div>
+            <div class="sq-kpi-val">@Model.ConflictCount.ToString("N0")</div>
+            <div class="sq-kpi-foot">
+                @if (Model.ConflictCount > 0)
+                {
+                    <span class="sq-trend danger">Cần xem xét xử lý</span>
+                }
+                else
+                {
+                    <span class="sq-trend up">Không có tranh chấp</span>
+                }
+                <span>Admin &amp; Manager đều xử lý được</span>
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="sq-callout">
+    <i class="ti ti-info-circle sq-callout-icon" aria-hidden="true"></i>
+    <div>
+        <div><strong>Chấp nhận xử phạt:</strong> trừ đúng số tiền phạt cọc chủ đồ yêu cầu và tự động hoàn phần cọc còn lại về ví khách thuê.</div>
+        <div><strong>Yêu cầu deal lại:</strong> gửi thông báo yêu cầu chủ đồ điều chỉnh mức phạt hợp lý hơn — <em>tiền vẫn giữ nguyên trong ví tạm giữ</em>, chưa hoàn cho bên nào cho tới khi được chấp nhận.</div>
+    </div>
+</div>
+
+<form method="get" asp-action="Index" class="admin-toolbar">
+    <div class="admin-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Tìm mã đơn, tên đồ, khách thuê, chủ đồ..." autocomplete="off" />
+    </div>
+    <div class="admin-filterbar">
+        <select name="filter" class="form-select" onchange="this.form.submit()">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.Filter))">Tất cả đơn đang giữ tiền</option>
+            <option value="conflict" selected="@(Model.Filter == "conflict")">Chỉ đơn có mâu thuẫn phạt cọc</option>
+        </select>
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+        @if (isFiltered)
+        {
+            <a asp-action="Index" class="admin-clear-link">Xóa lọc</a>
+        }
+    </div>
+</form>
+
+<div class="card admin-table-card">
+    <div class="table-responsive admin-table-responsive">
+        <table class="table admin-table">
+            <thead>
+                <tr>
+                    <th>Đơn thuê</th>
+                    <th>Các bên</th>
+                    <th class="text-end">Tiền đang giữ</th>
+                    <th>Trạng thái &amp; Yêu cầu phạt cọc</th>
+                    <th class="text-end">Xử lý</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Items.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-4">Không có đơn nào phù hợp.</td></tr>
+                }
+                @foreach (var item in Model.Items)
+                {
+                    decimal refundIfApproved = Math.Max(0, item.DepositAmount - item.DamageAmount);
+                    <tr>
+                        <td>
+                            <a asp-controller="Rental" asp-action="Details" asp-route-id="@item.RentalId" class="fw-semibold text-decoration-none">
+                                #@item.RentalId · @item.ItemName
+                            </a>
+                            <div><small class="text-muted">Cập nhật: @item.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small></div>
+                        </td>
+                        <td>
+                            <div><small class="text-muted">Khách:</small> <strong>@item.RenterName</strong></div>
+                            <div><small class="text-muted">Chủ đồ:</small> @item.OwnerName</div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="fw-semibold">@item.HeldAmount.ToString("N0") đ</div>
+                            <small class="text-muted">Thuê @item.TotalPrice.ToString("N0") · Cọc @item.DepositAmount.ToString("N0")</small>
+                        </td>
+                        <td>
+                            <span class="admin-badge @BadgeClass(item.Status)">@item.StatusText</span>
+                            @if (item.HasConflict)
+                            {
+                                <div class="mt-1 small">
+                                    <strong>Chủ đồ đòi phạt:</strong> <span class="text-danger fw-semibold">@item.DamageAmount.ToString("N0") đ</span>
+                                    <span class="text-muted">(hoàn khách @refundIfApproved.ToString("N0") đ)</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(item.DamageNote))
+                                {
+                                    <div><small class="text-muted">Lý do chủ đồ: @item.DamageNote</small></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(item.DisputeReason))
+                                {
+                                    <div><small class="text-danger">Khiếu nại của khách: @item.DisputeReason</small></div>
+                                }
+                            }
+                            else if (!string.IsNullOrWhiteSpace(item.ResolutionNote))
+                            {
+                                <div class="mt-1"><small class="text-muted">Đã yêu cầu deal lại: @item.ResolutionNote</small></div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-controller="Rental" asp-action="Details" asp-route-id="@item.RentalId" class="btn btn-sm btn-outline-secondary">
+                                Chi tiết
+                            </a>
+                            @if (item.HasConflict)
+                            {
+                                <form asp-action="ApprovePenalty"
+                                      asp-route-id="@item.RentalId"
+                                      asp-route-filter="@Model.Filter"
+                                      asp-route-searchTerm="@Model.SearchTerm"
+                                      asp-route-page="@Model.Page"
+                                      method="post"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Chấp nhận trừ @item.DamageAmount.ToString("N0") đ tiền cọc cho chủ đồ và tự động hoàn @refundIfApproved.ToString("N0") đ về ví khách thuê?')">
+                                    <button type="submit" class="btn btn-sm btn-success">Chấp nhận xử phạt</button>
+                                </form>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-warning"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#renegotiatePenaltyModal"
+                                        data-id="@item.RentalId"
+                                        data-name="@($"đơn #{item.RentalId} ({item.ItemName}) — chủ đồ đang đòi phạt {item.DamageAmount:N0} đ")">
+                                    Yêu cầu deal lại
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang" class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+        @for (int i = 1; i <= Model.TotalPages; i++)
+        {
+            <a asp-action="Index"
+               asp-route-page="@i"
+               asp-route-filter="@Model.Filter"
+               asp-route-searchTerm="@Model.SearchTerm"
+               class="btn @(Model.Page == i ? "btn-primary" : "btn-outline-primary")"
+               aria-current="@(Model.Page == i ? "page" : null)">@i</a>
+        }
+    </nav>
+}
+
+<div class="modal fade" id="renegotiatePenaltyModal" data-reason-modal tabindex="-1" aria-labelledby="renegotiatePenaltyTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="RequestRenegotiate"
+              asp-route-filter="@Model.Filter"
+              asp-route-searchTerm="@Model.SearchTerm"
+              asp-route-page="@Model.Page"
+              method="post"
+              class="modal-content">
+            <input type="hidden" name="id" />
+            <div class="modal-header">
+                <h5 class="modal-title" id="renegotiatePenaltyTitle">Yêu cầu chủ đồ deal lại mức phạt</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Gửi thông báo yêu cầu điều chỉnh mức phạt cho <strong data-fill-name></strong>?</p>
+                <div class="alert alert-light border py-2 small mb-3">
+                    Tiền thuê và tiền cọc sẽ <strong>vẫn giữ nguyên trong ví tạm giữ</strong>, chưa hoàn cho cả hai bên cho tới khi được duyệt xử lý.
+                </div>
+                <label for="renegotiateReason" class="form-label">Nội dung gửi chủ đồ (lý do chưa hợp lý / gợi ý mức phạt)</label>
+                <textarea id="renegotiateReason" name="reason" class="form-control" rows="3" maxlength="1000" required
+                          placeholder="Ví dụ: Mức phạt chưa tương xứng với ảnh biên bản hư hỏng, vui lòng thương lượng lại mức hợp lý hơn."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-warning">Gửi yêu cầu deal lại</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/reason-modal.js" asp-append-version="true"></script>
+}

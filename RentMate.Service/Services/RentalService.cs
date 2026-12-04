@@ -700,6 +700,180 @@ namespace RentMate.Service.Services
                 return true;
             });
 
+        // =========================
+        // VÍ TẠM GIỮ (ESCROW) & XỬ LÝ MÂU THUẪN PHẠT CỌC (Admin + Manager)
+        // =========================
+        public async Task<EscrowListViewModel> SearchEscrowAsync(string? filter, string? searchTerm, int page = 1)
+        {
+            var heldRentals = await _unitOfWork.Rentals
+                .BuildQuery(r =>
+                    r.Status == RentalStatus.WaitingForPickup ||
+                    r.Status == RentalStatus.Rented ||
+                    r.Status == RentalStatus.Returned ||
+                    r.Status == RentalStatus.Overdue ||
+                    r.Status == RentalStatus.DamageClaimed ||
+                    r.Status == RentalStatus.Disputed)
+                .Select(r => new EscrowItemViewModel
+                {
+                    RentalId = r.Id,
+                    ItemName = r.Item.ItemName,
+                    RenterName = r.Renter.FullName,
+                    OwnerName = r.Item.Owner.FullName,
+                    TotalPrice = r.TotalPrice,
+                    DepositAmount = r.DepositAmount,
+                    Status = r.Status,
+                    DamageAmount = r.DamageAmount,
+                    DamageNote = r.DamageNote,
+                    DisputeReason = r.DisputeReason,
+                    ResolutionNote = r.ResolutionNote,
+                    UpdatedAt = r.DisputedAt ?? r.DamageClaimedAt ?? r.ReturnedAt ?? r.ReceivedAt ?? r.RequestedAt
+                })
+                .ToListAsync();
+
+            decimal totalRentalHeld = heldRentals.Sum(x => x.TotalPrice);
+            decimal totalDepositHeld = heldRentals.Sum(x => x.DepositAmount);
+            int conflictCount = heldRentals.Count(x => x.HasConflict);
+
+            IEnumerable<EscrowItemViewModel> query = heldRentals;
+
+            if (filter == "conflict")
+            {
+                query = query.Where(x => x.HasConflict);
+            }
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                string kw = searchTerm.Trim();
+                query = query.Where(x =>
+                    $"#{x.RentalId}".Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.RentalId.ToString().Contains(kw) ||
+                    x.ItemName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.RenterName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.OwnerName.Contains(kw, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var ordered = query
+                .OrderBy(x => x.Status == RentalStatus.Disputed ? 0 : x.Status == RentalStatus.DamageClaimed ? 1 : 2)
+                .ThenByDescending(x => x.UpdatedAt)
+                .ToList();
+
+            const int pageSize = 10;
+            int totalCount = ordered.Count;
+            int totalPages = Math.Max(1, (totalCount + pageSize - 1) / pageSize);
+            page = Math.Clamp(page, 1, totalPages);
+
+            return new EscrowListViewModel
+            {
+                TotalRentalHeld = totalRentalHeld,
+                TotalDepositHeld = totalDepositHeld,
+                TotalHeldAmount = totalRentalHeld + totalDepositHeld,
+                HeldRentalCount = heldRentals.Count,
+                ConflictCount = conflictCount,
+                Filter = filter,
+                SearchTerm = searchTerm,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount,
+                Items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList()
+            };
+        }
+
+        // Chấp nhận mức phạt cọc chủ đồ yêu cầu: trừ cọc theo yêu cầu và tự động hoàn phần còn lại cho khách
+        public Task ApprovePenaltyAsync(int rentalId, string? note, string actorUserId, string ipAddress) =>
+            RunSeriallyAsync(async () =>
+            {
+                var rental = await GetRentalWithItemAsync(rentalId)
+                    ?? throw new InvalidOperationException("Đơn thuê không tồn tại.");
+
+                if (rental.Status != RentalStatus.Disputed && rental.Status != RentalStatus.DamageClaimed)
+                {
+                    throw new InvalidOperationException("Đơn này hiện không có yêu cầu xử phạt cọc cần duyệt.");
+                }
+
+                if (rental.DamageAmount <= 0)
+                {
+                    throw new InvalidOperationException("Đơn này không có số tiền phạt cọc hợp lệ.");
+                }
+
+                ValidateDamage(rental, rental.DamageAmount);
+
+                string resolution = string.IsNullOrWhiteSpace(note)
+                    ? "Quản trị viên đã chấp nhận mức phạt cọc chủ đồ yêu cầu."
+                    : note.Trim();
+
+                rental.ResolutionNote = resolution.Length > 1000 ? resolution[..1000] : resolution;
+
+                await _auditLogService.RecordAsync(
+                    "ApprovePenalty",
+                    "Rental",
+                    rental.Id.ToString(),
+                    $"Chấp nhận phạt cọc đơn #{rental.Id}: trừ {NotificationService.Money(rental.DamageAmount)} / cọc {NotificationService.Money(rental.DepositAmount)}. Ghi chú: {rental.ResolutionNote}",
+                    ipAddress,
+                    actorUserId);
+
+                await SettleAsync(rental, rental.DamageAmount, rental.ResolutionNote);
+
+                return true;
+            });
+
+        // Yêu cầu chủ đồ deal lại mức phạt: giữ nguyên tiền ở ví tạm giữ, không hoàn cho bên nào cho tới khi được duyệt
+        public Task RequestRenegotiatePenaltyAsync(int rentalId, string reason, string actorUserId, string ipAddress) =>
+            RunSeriallyAsync(async () =>
+            {
+                var rental = await GetRentalWithItemAsync(rentalId)
+                    ?? throw new InvalidOperationException("Đơn thuê không tồn tại.");
+
+                if (rental.Status != RentalStatus.Disputed && rental.Status != RentalStatus.DamageClaimed)
+                {
+                    throw new InvalidOperationException("Đơn này hiện không có yêu cầu xử phạt cọc cần xử lý.");
+                }
+
+                reason = reason?.Trim() ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(reason))
+                {
+                    throw new ArgumentException("Vui lòng nhập lý do gửi cho chủ đồ để yêu cầu điều chỉnh mức phạt.");
+                }
+
+                if (reason.Length > 1000)
+                {
+                    reason = reason[..1000];
+                }
+
+                decimal previousDamage = rental.DamageAmount;
+
+                // Trả về trạng thái Returned để chủ đồ gửi lại mức phạt hợp lý hơn; làm mới ReturnedAt để tiền vẫn giữ ở ví tạm giữ
+                rental.Status = RentalStatus.Returned;
+                rental.ReturnedAt = DateTime.UtcNow;
+                rental.ResolutionNote = reason;
+                rental.DisputeReason = null;
+                rental.DisputedAt = null;
+
+                await _notificationService.AddAsync(
+                    rental.Item.OwnerId,
+                    NotificationType.System,
+                    "Yêu cầu điều chỉnh mức phạt cọc",
+                    $"Đơn #{rental.Id} '{rental.Item.ItemName}': quản trị viên đánh giá mức phạt {NotificationService.Money(previousDamage)} chưa hợp lý. Lý do: {reason}. Tiền cọc vẫn đang được tạm giữ; vui lòng thương lượng và gửi lại mức phạt phù hợp.");
+
+                await _notificationService.AddAsync(
+                    rental.RenterId,
+                    NotificationType.System,
+                    "Đang yêu cầu chủ đồ điều chỉnh mức phạt",
+                    $"Đơn #{rental.Id} '{rental.Item.ItemName}': quản trị viên đã yêu cầu chủ đồ xem xét lại mức phạt {NotificationService.Money(previousDamage)}. Tiền cọc của bạn vẫn đang được giữ an toàn trong ví tạm giữ.");
+
+                await _auditLogService.RecordAsync(
+                    "RequestRenegotiatePenalty",
+                    "Rental",
+                    rental.Id.ToString(),
+                    $"Yêu cầu chủ đồ deal lại mức phạt đơn #{rental.Id} (mức cũ {NotificationService.Money(previousDamage)}). Lý do: {reason}",
+                    ipAddress,
+                    actorUserId);
+
+                await _unitOfWork.SaveChangesAsync();
+
+                return true;
+            });
+
         private static void ValidateDamage(Rental rental, decimal damageAmount)
         {
             if (damageAmount < 0 || damageAmount > rental.DepositAmount)

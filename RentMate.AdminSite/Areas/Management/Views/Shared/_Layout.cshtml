@@ -34,7 +34,9 @@
         }),
         (Label: "Tài chính", AdminOnly: false, Links: new[]
         {
-            L("Wallet", "wallet", "Nạp / rút tiền", true),
+            L("PlatformWallet", "building-bank", "Ví sàn", true),
+            L("Escrow", "shield-lock", "Ví tạm giữ"),
+            L("Wallet", "wallet", "Nạp / rút tiền"),
             L("Payment", "credit-card", "Thanh toán")
         }),
         (Label: "Nội dung", AdminOnly: false, Links: new[]
@@ -56,6 +58,8 @@
         "category" => "Danh mục",
         "customer" => "Khách hàng",
         "wallet" => "Nạp / rút tiền",
+        "platformwallet" => "Ví sàn",
+        "escrow" => "Ví tạm giữ",
         "payment" => "Thanh toán",
         "banner" => "Banner trang chủ",
         "language" => "Ngôn ngữ",
@@ -223,16 +227,20 @@
                                     <small class="text-muted">Theo dõi đơn thuê mới &amp; quá hạn</small>
                                 </span>
                             </a>
-                            @if (isAdmin)
-                            {
-                                <a class="sq-notif-item" asp-area="Management" asp-controller="Wallet" asp-action="Index">
-                                    <span class="sq-notif-ico blue"><i class="ti ti-wallet"></i></span>
-                                    <span class="min-w-0">
-                                        <strong class="d-block small">Yêu cầu nạp / rút tiền</strong>
-                                        <small class="text-muted">Kiểm tra sao kê và duyệt giao dịch ví</small>
-                                    </span>
-                                </a>
-                            }
+                            <a class="sq-notif-item" asp-area="Management" asp-controller="Escrow" asp-action="Index" asp-route-filter="conflict">
+                                <span class="sq-notif-ico amber"><i class="ti ti-scale"></i></span>
+                                <span class="min-w-0">
+                                    <strong class="d-block small">Mâu thuẫn phạt cọc</strong>
+                                    <small class="text-muted">Xem ví tạm giữ và duyệt xử phạt cọc</small>
+                                </span>
+                            </a>
+                            <a class="sq-notif-item" asp-area="Management" asp-controller="Wallet" asp-action="Index">
+                                <span class="sq-notif-ico blue"><i class="ti ti-wallet"></i></span>
+                                <span class="min-w-0">
+                                    <strong class="d-block small">Yêu cầu nạp / rút tiền</strong>
+                                    <small class="text-muted">Kiểm tra sao kê và duyệt giao dịch ví</small>
+                                </span>
+                            </a>
                         </div>
                     </div>
 

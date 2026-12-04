@@ -8,6 +8,7 @@ namespace RentMate.Core.Enums
         RentalIncome = 4,   // Chủ đồ nhận tiền thuê
         DepositRefund = 5,  // Hoàn tiền cọc cho người thuê
         Compensation = 6,   // Chủ đồ nhận tiền bồi thường
-        Refund = 7          // Hoàn tiền khi đơn bị từ chối / hủy
+        Refund = 7,         // Hoàn tiền khi đơn bị từ chối / hủy
+        PlatformWithdraw = 8 // Admin rút tiền phí sàn
     }
 }
