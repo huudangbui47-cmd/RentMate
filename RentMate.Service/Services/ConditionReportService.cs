@@ -139,6 +139,23 @@ namespace RentMate.Service.Services
                 ListingImages = listingImages
             });
 
+            // Cả 3 giai đoạn: nếu AI phát hiện đồ trong ảnh khác hoàn toàn món đồ gốc / mốc đối chiếu thì chặn không cho lưu biên bản
+            if (ai != null && !ai.SameItem)
+            {
+                string detail = string.IsNullOrWhiteSpace(ai.Summary) ? "" : $" ({ai.Summary.Trim()})";
+                string message = type switch
+                {
+                    ConditionReportType.BeforeRental =>
+                        $"AI phát hiện ảnh chụp lúc giao không khớp với món đồ đã đăng{detail}. Vui lòng chụp lại đúng món đồ.",
+                    ConditionReportType.RenterReceived =>
+                        $"AI phát hiện đồ trong ảnh lúc nhận không khớp với món đồ đã đăng hoặc ảnh lúc giao{detail}. Không thể lưu biên bản; nếu nhận sai đồ hãy kiểm tra lại hoặc từ chối nhận.",
+                    _ =>
+                        $"AI phát hiện đồ trong ảnh lúc nhận lại không khớp với món đồ đã giao{detail}. Vui lòng kiểm tra và chụp lại đúng món đồ."
+                };
+
+                throw new InvalidOperationException(message);
+            }
+
             var report = new ConditionReport
             {
                 RentalId = rentalId,
@@ -235,22 +252,17 @@ namespace RentMate.Service.Services
                 }
             }
 
-            // Ảnh tin đăng chỉ cần khi giao/nhận (kiểm tra đúng món), tối đa 3 ảnh cho đỡ tốn
-            var listingImages = new List<string>();
+            // Gửi kèm ảnh tin đăng ở cả 3 giai đoạn (tối đa 3 ảnh) để AI luôn đối chiếu đúng món đồ
+            var itemId = await _unitOfWork.Rentals
+                .BuildQuery(r => r.Id == rentalId)
+                .Select(r => r.ItemId)
+                .FirstOrDefaultAsync();
 
-            if (reportType != ConditionReportType.AfterRental)
-            {
-                var itemId = await _unitOfWork.Rentals
-                    .BuildQuery(r => r.Id == rentalId)
-                    .Select(r => r.ItemId)
-                    .FirstOrDefaultAsync();
-
-                listingImages = await _unitOfWork.Items
-                    .BuildQuery(i => i.Id == itemId)
-                    .SelectMany(i => i.Images.OrderByDescending(img => img.IsPrimary).Select(img => img.ImageUrl))
-                    .Take(3)
-                    .ToListAsync();
-            }
+            var listingImages = await _unitOfWork.Items
+                .BuildQuery(i => i.Id == itemId)
+                .SelectMany(i => i.Images.OrderByDescending(img => img.IsPrimary).Select(img => img.ImageUrl))
+                .Take(3)
+                .ToListAsync();
 
             return (reportImages, listingImages);
         }

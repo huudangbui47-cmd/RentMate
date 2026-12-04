@@ -53,9 +53,9 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     final source = await pickImageSource(context);
     if (source == null) return;
 
-    // Thu nhỏ ảnh trước khi gửi: Api nhận JPG/PNG tối đa 2MB
-    const maxSide = 1600.0;
-    const quality = 80;
+    // Thu nhỏ ảnh trước khi gửi: Api nhận JPG/PNG tối đa 2MB, nhẹ RAM và AI đọc nhanh hơn
+    const maxSide = 1200.0;
+    const quality = 75;
     final remaining = maxReportImages - _images.length;
     try {
       final picker = ImagePicker();
@@ -286,7 +286,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.file(File(f.path), width: 96, height: 96, fit: BoxFit.cover),
+                    child: Image.file(File(f.path), width: 96, height: 96, cacheWidth: 256, fit: BoxFit.cover),
                   ),
                   Positioned(
                     top: 4,

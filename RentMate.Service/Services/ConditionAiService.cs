@@ -1,8 +1,5 @@
+using System.Text;
 using System.Text.Json;
-using Anthropic;
-using Anthropic.Exceptions;
-using Anthropic.Models.Beta;
-using Anthropic.Models.Beta.Messages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RentMate.Core.Enums;
@@ -12,10 +9,11 @@ using RentMate.Service.Interfaces;
 
 namespace RentMate.Service.Services
 {
-    // Gọi Claude xem ảnh biên bản: mô tả tình trạng lúc giao, so sánh ảnh lúc nhận lại để tìm hư hỏng mới.
-    // AI chỉ gợi ý; chủ đồ, người thuê và quản trị viên quyết định cuối cùng.
+    // Gọi Gemini Vision xem ảnh biên bản: kiểm tra đúng món đồ ở cả 3 giai đoạn, mô tả tình trạng và tìm hư hỏng mới.
     public class ConditionAiService : IConditionAiService
     {
+        private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
+
         private const string SystemPrompt =
             "Bạn là chuyên viên kiểm tra tình trạng đồ cho thuê của ứng dụng RentMate (cho thuê đồ giữa người với người tại Việt Nam). " +
             "Bạn nhận ảnh chụp một món đồ và đưa ra đánh giá khách quan, dùng làm bằng chứng khi giao đồ và khi nhận lại đồ.\n" +
@@ -45,94 +43,112 @@ namespace RentMate.Service.Services
                 return null;
             }
 
-            var content = new List<BetaContentBlockParam>();
+            var parts = new List<object>();
             string info =
                 $"Món đồ: {request.ItemName}. Người chụp ghi tình trạng: {request.ReportedCondition}. " +
                 $"Ghi chú: {request.Description ?? "không có"}. Tiền cọc: {request.DepositAmount:N0} đ.\n";
 
             if (request.ListingImages.Count > 0)
             {
-                content.Add(new BetaTextBlockParam { Text = "ẢNH TIN ĐĂNG – món đồ chủ đồ đăng cho thuê:" });
-                content.AddRange(request.ListingImages.Select(ToImageBlock));
+                parts.Add(TextPart("ẢNH TIN ĐĂNG – món đồ chủ đồ đăng cho thuê:"));
+                parts.AddRange(request.ListingImages.Select(ImagePart));
             }
 
             if (request.ReferenceImages.Count > 0)
             {
-                content.Add(new BetaTextBlockParam
-                {
-                    Text = request.Mode == ConditionReportType.AfterRental
+                parts.Add(TextPart(
+                    request.Mode == ConditionReportType.AfterRental
                         ? "ẢNH LÚC NGƯỜI THUÊ NHẬN ĐỒ (mốc so sánh):"
-                        : "ẢNH CHỦ ĐỒ CHỤP LÚC GIAO (mốc so sánh):"
-                });
-                content.AddRange(request.ReferenceImages.Select(ToImageBlock));
+                        : "ẢNH CHỦ ĐỒ CHỤP LÚC GIAO (mốc so sánh):"));
+                parts.AddRange(request.ReferenceImages.Select(ImagePart));
             }
 
             if (!string.IsNullOrWhiteSpace(request.ReferenceSummary))
             {
-                content.Add(new BetaTextBlockParam { Text = $"Đánh giá ở mốc so sánh: {request.ReferenceSummary}" });
+                parts.Add(TextPart($"Đánh giá ở mốc so sánh: {request.ReferenceSummary}"));
             }
 
-            content.Add(new BetaTextBlockParam
+            parts.Add(TextPart(request.Mode switch
             {
-                Text = request.Mode switch
-                {
-                    ConditionReportType.BeforeRental => "ẢNH CHỦ ĐỒ CHỤP LÚC GIAO CHO NGƯỜI THUÊ:",
-                    ConditionReportType.RenterReceived => "ẢNH NGƯỜI THUÊ CHỤP LÚC NHẬN ĐỒ:",
-                    _ => "ẢNH CHỦ ĐỒ CHỤP LÚC NHẬN LẠI ĐỒ:"
-                }
-            });
-            content.AddRange(request.Images.Select(ToImageBlock));
+                ConditionReportType.BeforeRental => "ẢNH CHỦ ĐỒ CHỤP LÚC GIAO CHO NGƯỜI THUÊ:",
+                ConditionReportType.RenterReceived => "ẢNH NGƯỜI THUÊ CHỤP LÚC NHẬN ĐỒ:",
+                _ => "ẢNH CHỦ ĐỒ CHỤP LÚC NHẬN LẠI ĐỒ:"
+            }));
+            parts.AddRange(request.Images.Select(ImagePart));
 
-            content.Add(new BetaTextBlockParam
+            parts.Add(TextPart(info + request.Mode switch
             {
-                Text = info + request.Mode switch
+                ConditionReportType.BeforeRental =>
+                    "Mô tả tình trạng hiện tại và liệt kê vào damages mọi khuyết điểm có sẵn để làm mốc. " +
+                    "sameItem = false nếu đồ trong ảnh rõ ràng là món khác với ảnh tin đăng (khác loại, khác mẫu, khác màu), " +
+                    "không có ảnh tin đăng thì true. newDamageFound = false, suggestedDeductionPercent = 0.",
+                ConditionReportType.RenterReceived =>
+                    "Kiểm tra món người thuê nhận có đúng là món trong ảnh lúc giao và ảnh tin đăng không (sameItem). " +
+                    "Liệt kê vào damages khuyết điểm đang có; newDamageFound = true nếu có hư hỏng hoặc thiếu phụ kiện " +
+                    "mà ảnh lúc giao không có. suggestedDeductionPercent = 0.",
+                _ =>
+                    "So sánh với mốc và ảnh tin đăng. Chỉ đưa vào damages những hư hỏng MỚI mà mốc không có. sameItem = false nếu món trả lại " +
+                    "rõ ràng không phải món đã giao hoặc khác ảnh tin đăng. suggestedDeductionPercent là phần trăm tiền cọc nên trừ để bù chi phí sửa " +
+                    "ước tính: 0 nếu không có hư hỏng mới, 100 nếu hỏng nặng, mất hoặc trả sai món."
+            }));
+
+            string primaryModel = string.IsNullOrWhiteSpace(_settings.Model) ? "gemini-3.1-flash-lite" : _settings.Model.Trim();
+            string[] modelsToTry = primaryModel == "gemini-3-flash-preview"
+                ? [primaryModel]
+                : [primaryModel, "gemini-3-flash-preview"];
+
+            var payload = new
+            {
+                system_instruction = new { parts = new[] { TextPart(SystemPrompt) } },
+                contents = new[] { new { role = "user", parts } },
+                generationConfig = new
                 {
-                    ConditionReportType.BeforeRental =>
-                        "Mô tả tình trạng hiện tại và liệt kê vào damages mọi khuyết điểm có sẵn để làm mốc. " +
-                        "sameItem = false nếu đồ trong ảnh rõ ràng là món khác với ảnh tin đăng (khác loại, khác mẫu, khác màu), " +
-                        "không có ảnh tin đăng thì true. newDamageFound = false, suggestedDeductionPercent = 0.",
-                    ConditionReportType.RenterReceived =>
-                        "Kiểm tra món người thuê nhận có đúng là món trong ảnh lúc giao và ảnh tin đăng không (sameItem). " +
-                        "Liệt kê vào damages khuyết điểm đang có; newDamageFound = true nếu có hư hỏng hoặc thiếu phụ kiện " +
-                        "mà ảnh lúc giao không có. suggestedDeductionPercent = 0.",
-                    _ =>
-                        "So sánh với mốc. Chỉ đưa vào damages những hư hỏng MỚI mà mốc không có. sameItem = false nếu món trả lại " +
-                        "rõ ràng không phải món đã giao. suggestedDeductionPercent là phần trăm tiền cọc nên trừ để bù chi phí sửa " +
-                        "ước tính: 0 nếu không có hư hỏng mới, 100 nếu hỏng nặng, mất hoặc trả sai món."
+                    responseMimeType = "application/json",
+                    responseSchema = ResultSchema(),
+                    thinkingConfig = new { thinkingLevel = "minimal" }
                 }
-            });
+            };
+            string serializedPayload = JsonSerializer.Serialize(payload);
+
+            string? body = null;
+
+            foreach (string model in modelsToTry)
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                    string url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent";
+                    using var httpReq = new HttpRequestMessage(HttpMethod.Post, url)
+                    {
+                        Content = new StringContent(serializedPayload, Encoding.UTF8, "application/json")
+                    };
+                    httpReq.Headers.Add("x-goog-api-key", _settings.ApiKey!.Trim());
+
+                    using var response = await Http.SendAsync(httpReq, cts.Token);
+                    string responseBody = await response.Content.ReadAsStringAsync(cts.Token);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        body = responseBody;
+                        break;
+                    }
+
+                    _logger.LogWarning("Gemini model {Model} trả lỗi ({StatusCode}): {Body}", model, (int)response.StatusCode, responseBody);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    _logger.LogWarning(ex, "Gemini model {Model} quá hạn hoặc lỗi mạng, thử model dự phòng.", model);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return null;
+            }
 
             try
             {
-                var client = new AnthropicClient { ApiKey = _settings.ApiKey };
-
-                var response = await client.Beta.Messages.Create(new MessageCreateParams
-                {
-                    Model = _settings.Model,
-                    MaxTokens = 16000,
-                    // Bị bộ lọc an toàn từ chối thì máy chủ tự chuyển sang model dự phòng phù hợp
-                    Betas = [AnthropicBeta.ServerSideFallback2026_07_01],
-                    Fallbacks = new Default(),
-                    System = SystemPrompt,
-                    OutputConfig = new BetaOutputConfig
-                    {
-                        Effort = Effort.Medium,
-                        Format = new BetaJsonOutputFormat { Schema = ResultSchema() }
-                    },
-                    Messages = [new BetaUserMessageParam { Content = content }]
-                });
-
-                if (response.StopReason == "refusal")
-                {
-                    _logger.LogWarning("AI từ chối phân tích ảnh biên bản.");
-                    return null;
-                }
-
-                var json = response.Content
-                    .Select(b => b.Value)
-                    .OfType<BetaTextBlock>()
-                    .Select(t => t.Text)
-                    .FirstOrDefault();
+                string? json = ExtractCandidateText(body);
 
                 if (string.IsNullOrWhiteSpace(json))
                 {
@@ -152,14 +168,9 @@ namespace RentMate.Service.Services
 
                 return result;
             }
-            catch (AnthropicApiException ex)
+            catch (JsonException ex)
             {
-                _logger.LogError(ex, "Gọi AI phân tích biên bản bị lỗi.");
-                return null;
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
-            {
-                _logger.LogError(ex, "Không đọc được kết quả AI phân tích biên bản.");
+                _logger.LogError(ex, "Không đọc được JSON kết quả Gemini AI phân tích biên bản.");
                 return null;
             }
         }
@@ -167,33 +178,49 @@ namespace RentMate.Service.Services
         public static string ConditionName(int value) =>
             value >= 1 && value <= 5 ? ConditionNames[value - 1] : "Không rõ";
 
-        private static BetaContentBlockParam ToImageBlock(ReportImageFile image) =>
-            new BetaImageBlockParam
-            {
-                Source = new BetaBase64ImageSource
-                {
-                    Data = Convert.ToBase64String(image.Content),
-                    MediaType = image.MediaType == "image/png" ? MediaType.ImagePng : MediaType.ImageJpeg
-                }
-            };
+        private static object TextPart(string text) => new { text };
 
-        private static Dictionary<string, JsonElement> ResultSchema() => new()
+        private static object ImagePart(ReportImageFile image) => new
         {
-            ["type"] = JsonSerializer.SerializeToElement("object"),
-            ["additionalProperties"] = JsonSerializer.SerializeToElement(false),
-            ["required"] = JsonSerializer.SerializeToElement(new[]
+            inline_data = new
+            {
+                mime_type = image.MediaType == "image/png" ? "image/png" : "image/jpeg",
+                data = Convert.ToBase64String(image.Content)
+            }
+        };
+
+        private static string? ExtractCandidateText(string responseBody)
+        {
+            using var doc = JsonDocument.Parse(responseBody);
+
+            if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+                return null;
+
+            var first = candidates[0];
+            if (!first.TryGetProperty("content", out var content) ||
+                !content.TryGetProperty("parts", out var parts) ||
+                parts.GetArrayLength() == 0)
+                return null;
+
+            return parts[0].TryGetProperty("text", out var text) ? text.GetString() : null;
+        }
+
+        private static object ResultSchema() => new
+        {
+            type = "OBJECT",
+            required = new[]
             {
                 "summary", "suggestedCondition", "damages", "newDamageFound", "sameItem", "suggestedDeductionPercent"
-            }),
-            ["properties"] = JsonSerializer.SerializeToElement(new Dictionary<string, object>
+            },
+            properties = new
             {
-                ["summary"] = new { type = "string", description = "Tóm tắt tình trạng, 1-3 câu tiếng Việt" },
-                ["suggestedCondition"] = new { type = "integer", description = "1 Mới, 2 Như mới, 3 Tốt, 4 Khá, 5 Hư hỏng" },
-                ["damages"] = new { type = "array", items = new { type = "string" }, description = "Mỗi dòng một hư hỏng: vị trí và mức độ" },
-                ["newDamageFound"] = new { type = "boolean", description = "Có hư hỏng mới so với mốc hay không" },
-                ["sameItem"] = new { type = "boolean", description = "Có đúng là cùng một món với ảnh tin đăng / ảnh mốc không" },
-                ["suggestedDeductionPercent"] = new { type = "integer", description = "Phần trăm tiền cọc gợi ý trừ, 0-100" }
-            })
+                summary = new { type = "STRING", description = "Tóm tắt tình trạng, 1-3 câu tiếng Việt" },
+                suggestedCondition = new { type = "INTEGER", description = "1 Mới, 2 Như mới, 3 Tốt, 4 Khá, 5 Hư hỏng" },
+                damages = new { type = "ARRAY", items = new { type = "STRING" }, description = "Mỗi dòng một hư hỏng: vị trí và mức độ" },
+                newDamageFound = new { type = "BOOLEAN", description = "Có hư hỏng mới so với mốc hay không" },
+                sameItem = new { type = "BOOLEAN", description = "Có đúng là cùng một món với ảnh tin đăng / ảnh mốc không" },
+                suggestedDeductionPercent = new { type = "INTEGER", description = "Phần trăm tiền cọc gợi ý trừ, 0-100" }
+            }
         };
     }
 }

@@ -1,9 +1,6 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Anthropic;
-using Anthropic.Exceptions;
-using Anthropic.Models.Beta;
-using Anthropic.Models.Beta.Messages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RentMate.Service.DTOs;
@@ -12,10 +9,12 @@ using RentMate.Service.Interfaces;
 
 namespace RentMate.Service.Services
 {
-    // Dùng Claude dịch nháp câu chữ của app (mục "Ai" trong appsettings, cùng khóa với AI biên bản).
+    // Dùng Gemini dịch nháp câu chữ của app (mục "Ai" trong appsettings, cùng khóa với AI biên bản).
     // Bản dịch được đánh dấu "AI dịch" để quản trị viên xem lại.
     public class TranslationAiService : ITranslationAiService
     {
+        private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
+
         private const string SystemPrompt =
             "Bạn dịch giao diện ứng dụng di động RentMate (cho thuê đồ giữa người với người tại Việt Nam) từ tiếng Việt sang ngôn ngữ được yêu cầu.\n" +
             "Quy tắc:\n" +
@@ -50,42 +49,49 @@ namespace RentMate.Service.Services
                 items.Select(i => new { id = i.Id, text = i.Text, note = i.Note }),
                 new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
+            string model = string.IsNullOrWhiteSpace(_settings.Model) ? "gemini-3.1-flash-lite" : _settings.Model.Trim();
+            string url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent";
+
+            var payload = new
+            {
+                system_instruction = new { parts = new[] { new { text = SystemPrompt } } },
+                contents = new[]
+                {
+                    new
+                    {
+                        role = "user",
+                        parts = new[]
+                        {
+                            new { text = $"Dịch sang {languageName} (mã {languageCode}) từng câu dưới đây, giữ nguyên id:\n{input}" }
+                        }
+                    }
+                },
+                generationConfig = new
+                {
+                    responseMimeType = "application/json",
+                    responseSchema = ResultSchema(),
+                    thinkingConfig = new { thinkingLevel = "minimal" }
+                }
+            };
+
             try
             {
-                var client = new AnthropicClient { ApiKey = _settings.ApiKey };
-
-                var response = await client.Beta.Messages.Create(new MessageCreateParams
+                using var httpReq = new HttpRequestMessage(HttpMethod.Post, url)
                 {
-                    Model = _settings.Model,
-                    MaxTokens = 32000,
-                    Betas = [AnthropicBeta.ServerSideFallback2026_07_01],
-                    Fallbacks = new Default(),
-                    System = SystemPrompt,
-                    OutputConfig = new BetaOutputConfig
-                    {
-                        Effort = Effort.Low,
-                        Format = new BetaJsonOutputFormat { Schema = ResultSchema() }
-                    },
-                    Messages =
-                    [
-                        new BetaUserMessageParam
-                        {
-                            Content = $"Dịch sang {languageName} (mã {languageCode}) từng câu dưới đây, giữ nguyên id:\n{input}"
-                        }
-                    ]
-                });
+                    Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+                };
+                httpReq.Headers.Add("x-goog-api-key", _settings.ApiKey!.Trim());
 
-                if (response.StopReason == "refusal")
+                using var response = await Http.SendAsync(httpReq);
+                string body = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
                 {
-                    _logger.LogWarning("AI từ chối dịch câu chữ.");
+                    _logger.LogError("Gọi Gemini API dịch câu chữ bị lỗi ({StatusCode}): {Body}", (int)response.StatusCode, body);
                     return result;
                 }
 
-                var json = response.Content
-                    .Select(b => b.Value)
-                    .OfType<BetaTextBlock>()
-                    .Select(t => t.Text)
-                    .FirstOrDefault();
+                string? json = ExtractCandidateText(body);
 
                 if (string.IsNullOrWhiteSpace(json))
                     return result;
@@ -105,56 +111,68 @@ namespace RentMate.Service.Services
                     result[t.Id] = t.Text.Length > 2000 ? t.Text[..2000] : t.Text;
                 }
             }
-            catch (AnthropicApiException ex)
-            {
-                _logger.LogError(ex, "Gọi AI dịch câu chữ bị lỗi.");
-            }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
             {
-                _logger.LogError(ex, "Không đọc được kết quả AI dịch câu chữ.");
+                _logger.LogError(ex, "Không đọc được kết quả Gemini AI dịch câu chữ.");
             }
 
             return result;
         }
 
         public static bool SamePlaceholders(string source, string translated) =>
-            Placeholder.Matches(source).Select(m => m.Value).OrderBy(v => v)
-                .SequenceEqual(Placeholder.Matches(translated).Select(m => m.Value).OrderBy(v => v));
+            PlaceholdersOf(source).SequenceEqual(PlaceholdersOf(translated));
+
+        private static IEnumerable<string> PlaceholdersOf(string text) =>
+            Placeholder.Matches(text).Select(m => m.Value).OrderBy(v => v);
+
+        private static string? ExtractCandidateText(string responseBody)
+        {
+            using var doc = JsonDocument.Parse(responseBody);
+
+            if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+                return null;
+
+            var first = candidates[0];
+            if (!first.TryGetProperty("content", out var content) ||
+                !content.TryGetProperty("parts", out var parts) ||
+                parts.GetArrayLength() == 0)
+                return null;
+
+            return parts[0].TryGetProperty("text", out var text) ? text.GetString() : null;
+        }
+
+        private static object ResultSchema() => new
+        {
+            type = "OBJECT",
+            required = new[] { "translations" },
+            properties = new
+            {
+                translations = new
+                {
+                    type = "ARRAY",
+                    items = new
+                    {
+                        type = "OBJECT",
+                        required = new[] { "id", "text" },
+                        properties = new
+                        {
+                            id = new { type = "INTEGER" },
+                            text = new { type = "STRING" }
+                        }
+                    }
+                }
+            }
+        };
 
         private sealed class AiResult
         {
-            public List<AiTranslation> Translations { get; set; } = new();
+            public List<AiItem> Translations { get; set; } = new();
         }
 
-        private sealed class AiTranslation
+        private sealed class AiItem
         {
             public int Id { get; set; }
             public string Text { get; set; } = string.Empty;
         }
-
-        private static Dictionary<string, JsonElement> ResultSchema() => new()
-        {
-            ["type"] = JsonSerializer.SerializeToElement("object"),
-            ["additionalProperties"] = JsonSerializer.SerializeToElement(false),
-            ["required"] = JsonSerializer.SerializeToElement(new[] { "translations" }),
-            ["properties"] = JsonSerializer.SerializeToElement(new Dictionary<string, object>
-            {
-                ["translations"] = new
-                {
-                    type = "array",
-                    items = new
-                    {
-                        type = "object",
-                        additionalProperties = false,
-                        required = new[] { "id", "text" },
-                        properties = new Dictionary<string, object>
-                        {
-                            ["id"] = new { type = "integer" },
-                            ["text"] = new { type = "string" }
-                        }
-                    }
-                }
-            })
-        };
     }
 }
