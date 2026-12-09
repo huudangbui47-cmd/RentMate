@@ -17,9 +17,14 @@ namespace RentMate.Service.DTOs.Rentals
 
         public string RenterName { get; set; } = string.Empty;
 
+        // SĐT chỉ hiện sau khi đã thanh toán vào Ví tạm giữ (WaitingForPickup trở đi) để chống giao dịch ngoài luồng
+        public string? RenterPhone { get; set; }
+
         public string OwnerId { get; set; } = string.Empty;
 
         public string OwnerName { get; set; } = string.Empty;
+
+        public string? OwnerPhone { get; set; }
 
         public DateTime StartDate { get; set; }
 
@@ -58,7 +63,16 @@ namespace RentMate.Service.DTOs.Rentals
 
         public string? DisputeReason { get; set; }
 
+        public string? DisputeType { get; set; }
+
+        public DateTime? HiddenDefectReportedAt { get; set; }
+
+        public List<string> DisputeEvidenceUrls { get; set; } = new();
+
         public string? ResolutionNote { get; set; }
+
+        // Hạn chót khung giờ vàng báo lỗi ẩn (ReceivedAt + InspectionWindowHours) khi đơn đang Rented
+        public DateTime? InspectionDeadline { get; set; }
 
         // Hạn chót để app hiện nút đúng lúc: chủ đồ kiểm tra đồ / người thuê phản hồi bồi thường
         public DateTime? OwnerInspectionDeadline { get; set; }
@@ -83,6 +97,38 @@ namespace RentMate.Service.DTOs.Rentals
         public decimal? ShippingFee { get; set; }
 
         public DateTime? ExpectedDeliveryAt { get; set; }
+
+        // Vận chuyển chiều trả & xác nhận nhận lại đồ
+        public string ReturnDeliveryMethod { get; set; } = "Meetup";
+
+        public string? ReturnShippingOrderCode { get; set; }
+
+        public decimal? ReturnShippingFee { get; set; }
+
+        public DateTime? ReturnShippingCreatedAt { get; set; }
+
+        public DateTime? ReturnPickedAt { get; set; }
+
+        public DateTime? ReturnDeliveredAt { get; set; }
+
+        public DateTime? OwnerConfirmedReturnAt { get; set; }
+
+        // Quá hạn, phí trả trễ, hoàn tiền trả sớm, vượt cọc
+        public int LateDays { get; set; }
+
+        public decimal LateFee { get; set; }
+
+        public decimal EarlyReturnRefund { get; set; }
+
+        public decimal ExceedDepositPenalty { get; set; }
+
+        // Gia hạn thuê đang chờ chủ đồ duyệt
+        public DateTime? PendingExtensionEndDate { get; set; }
+
+        public decimal PendingExtensionAmount { get; set; }
+
+        // Cho phép người thuê hủy do chủ đồ chậm giao quá 24h sau ngày bắt đầu thuê
+        public bool CanCancelOwnerDelayed { get; set; }
 
         public int ShiftedDays { get; set; }
 

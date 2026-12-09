@@ -139,9 +139,32 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
         // DỊCH CÂU CHỮ CỦA MỘT NGÔN NGỮ
         // =========================
 
-        public async Task<IActionResult> Translations(int id, string? searchTerm, string? filter, int page = 1)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportDefaults(int? returnLanguageId)
         {
-            var model = await _localizationService.SearchTextsAsync(id, searchTerm, filter, page);
+            try
+            {
+                var (newTexts, newTranslations) = await _localizationService.ImportDefaultsAsync(GetCurrentUserId(), GetIpAddress());
+
+                TempData["Success"] = newTexts == 0 && newTranslations == 0
+                    ? "Đã kiểm tra đồng bộ: mọi câu chữ và nhóm trang từ app đều đã đầy đủ."
+                    : $"Đã đồng bộ từ app: thêm {newTexts} câu mới và {newTranslations} bản dịch tiếng Anh.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+
+            if (returnLanguageId.HasValue)
+                return RedirectToAction(nameof(Translations), new { id = returnLanguageId.Value });
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        public async Task<IActionResult> Translations(int id, string? searchTerm, string? filter, string? group, int page = 1)
+        {
+            var model = await _localizationService.SearchTextsAsync(id, searchTerm, filter, group, page);
 
             if (model == null)
                 return NotFound();
@@ -153,7 +176,7 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveTranslations(int id, List<TranslationEditViewModel> items, string? searchTerm, string? filter, int page = 1)
+        public async Task<IActionResult> SaveTranslations(int id, List<TranslationEditViewModel> items, string? searchTerm, string? filter, string? group, int page = 1)
         {
             try
             {
@@ -166,7 +189,7 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
                 TempData["Error"] = ex.Message;
             }
 
-            return RedirectToAction(nameof(Translations), new { id, searchTerm, filter, page });
+            return RedirectToAction(nameof(Translations), new { id, searchTerm, filter, group, page });
         }
 
         [HttpPost]
@@ -203,12 +226,12 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
                 TempData["Error"] = ex.Message;
             }
 
-            return RedirectToAction(nameof(Translations), new { id, filter = "missing" });
+            return RedirectToAction(nameof(Translations), new { id, filter = "missing", group = note });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteText(int id, int textId, string? searchTerm, string? filter, int page = 1)
+        public async Task<IActionResult> DeleteText(int id, int textId, string? searchTerm, string? filter, string? group, int page = 1)
         {
             try
             {
@@ -221,7 +244,7 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
                 TempData["Error"] = ex.Message;
             }
 
-            return RedirectToAction(nameof(Translations), new { id, searchTerm, filter, page });
+            return RedirectToAction(nameof(Translations), new { id, searchTerm, filter, group, page });
         }
 
         private string GetFirstModelError()

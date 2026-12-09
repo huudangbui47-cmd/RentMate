@@ -24,6 +24,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   late final _name = TextEditingController(text: widget.item?.name);
   late final _brand = TextEditingController(text: widget.item?.brand);
   late final _description = TextEditingController(text: widget.item?.description);
+  late final _knownDefects = TextEditingController(text: widget.item?.knownDefects);
+  late bool _requireVerifiedRenter = widget.item?.requireVerifiedRenter ?? false;
   late final _price = TextEditingController(text: widget.item == null ? null : moneyText(widget.item!.pricePerDay));
   late final _deposit = TextEditingController(text: widget.item == null ? null : moneyText(widget.item!.depositAmount));
   late int? _categoryId = widget.item?.categoryId;
@@ -108,7 +110,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _brand, _description, _price, _deposit, _area, _dealPercent, _dealDays]) {
+    for (final c in [_name, _brand, _description, _knownDefects, _price, _deposit, _area, _dealPercent, _dealDays]) {
       c.dispose();
     }
     super.dispose();
@@ -149,14 +151,19 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+    });
     try {
       final saved = await ItemService().saveItem(
         id: widget.item?.id,
         name: _name.text.trim(),
         brand: _brand.text.trim().isEmpty ? null : _brand.text.trim(),
         description: _description.text.trim(),
+        knownDefects: _knownDefects.text.trim().isEmpty ? null : _knownDefects.text.trim(),
+        requireVerifiedRenter: _requireVerifiedRenter,
         pricePerDay: parseMoney(_price.text)!,
         depositAmount: parseMoney(_deposit.text)!,
         categoryId: _categoryId!,
@@ -197,19 +204,50 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     }
   }
 
+  int get _filledSteps {
+    var n = 0;
+    if (_imageCount > 0) n++;
+    if (_name.text.trim().isNotEmpty && _categoryId != null) n++;
+    if ((parseMoney(_price.text) ?? 0) > 0) n++;
+    if (_province != null && _description.text.trim().length >= 10) n++;
+    return n;
+  }
+
   @override
   Widget build(BuildContext context) {
     final editing = widget.item != null;
     final digits = [MoneyInputFormatter()];
+    final filled = _filledSteps;
     return Scaffold(
       appBar: RcAppBar(title: Text(editing ? tr('Sửa đồ') : tr('Đăng đồ cho thuê'))),
       body: Form(
         key: _formKey,
         child: Column(
           children: [
+            // Thanh tiến trình 4 chặng xanh lá mạ #8AC926 chuẩn Selmate
+            Padding(
+              padding: const EdgeInsets.fromLTRB(pagePadding, 4, pagePadding, 8),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 4; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: i < filled ? AppColors.accent : AppColors.border,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 16),
+                padding: const EdgeInsets.fromLTRB(pagePadding, 4, pagePadding, 20),
                 children: [
                   NoticeBox(
                     editing
@@ -234,11 +272,14 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        SectionTitle(tr('Thông tin món đồ')),
+                        const SizedBox(height: 14),
                         LabeledField(
                           label: tr('Tên đồ'),
                           child: TextFormField(
                             controller: _name,
                             maxLength: 200,
+                            onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(hintText: tr('Ví dụ: Máy ảnh Sony A7 III'), counterText: ''),
                             validator: (v) => (v == null || v.trim().isEmpty) ? tr('Vui lòng nhập tên đồ') : null,
                           ),
@@ -310,6 +351,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                                   controller: _price,
                                   keyboardType: TextInputType.number,
                                   inputFormatters: digits,
+                                  style: kHead(17, weight: FontWeight.w600),
+                                  onChanged: (_) => setState(() {}),
                                   decoration: InputDecoration(suffixText: tr('đ')),
                                   validator: _money,
                                 ),
@@ -323,6 +366,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                                   controller: _deposit,
                                   keyboardType: TextInputType.number,
                                   inputFormatters: digits,
+                                  style: kHead(17, weight: FontWeight.w600),
                                   decoration: InputDecoration(suffixText: tr('đ')),
                                   validator: (v) => _money(v, allowZero: true),
                                 ),
@@ -403,12 +447,53 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                           child: TextFormField(
                             controller: _description,
                             maxLines: 5,
+                            onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
                               hintText: tr('Tình trạng chi tiết, phụ kiện kèm theo, nơi nhận đồ...'),
                             ),
                             validator: (v) => (v == null || v.trim().length < 10)
                                 ? tr('Mô tả ít nhất 10 ký tự để dễ được duyệt')
                                 : null,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        LabeledField(
+                          label: tr('Khuyết điểm / Hiện trạng có sẵn (không bắt buộc)'),
+                          child: TextFormField(
+                            controller: _knownDefects,
+                            maxLines: 3,
+                            maxLength: 1000,
+                            decoration: InputDecoration(
+                              hintText: tr(
+                                'Vd. Vết xước nhỏ cạnh máy, pin còn 85%... Để trống nghĩa là cam kết hoạt động tốt 100%.',
+                              ),
+                              helperText: tr('Khai báo rõ lỗi sẵn có để tránh tranh chấp bồi thường khi nhận lại đồ.'),
+                              helperMaxLines: 2,
+                              counterText: '',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _requireVerifiedRenter,
+                            onChanged: _saving
+                                ? null
+                                : (v) => setState(() {
+                                    _requireVerifiedRenter = v;
+                                  }),
+                            title: Text(tr('Yêu cầu người thuê xác thực CCCD'), style: kText(14, FontWeight.w600)),
+                            subtitle: Text(
+                              tr('Khuyên bật cho đồ giá trị cao để tăng an toàn giao dịch.'),
+                              style: kSub12,
+                            ),
                           ),
                         ),
                       ],

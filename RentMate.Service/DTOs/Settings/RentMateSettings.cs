@@ -14,9 +14,18 @@ namespace RentMate.Service.DTOs.Settings
         // Đơn thuê
         public int MaxRentalDays { get; set; } = 30;
         public int MaxDaysAhead { get; set; } = 90;
+        public int PendingTimeoutHours { get; set; } = 24;
         public int PaymentTimeoutHours { get; set; } = 24;
+        public int InspectionWindowHours { get; set; } = 4;
+        public int LateFeePercent { get; set; } = 150;
+        public int EarlyReturnRefundPercent { get; set; } = 100;
         public int OwnerInspectionDays { get; set; } = 3;
         public int RenterResponseDays { get; set; } = 2;
+
+        // Quy định cho thuê động (chỉnh trên trang quản trị "Quy định cho thuê")
+        public string OwnerPolicy { get; set; } = string.Empty;
+        public string RenterPolicy { get; set; } = string.Empty;
+        public string CompensationPolicy { get; set; } = string.Empty;
 
         // Đồ & biên bản
         public int MaxItemImages { get; set; } = 8;

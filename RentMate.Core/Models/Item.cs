@@ -11,6 +11,12 @@ namespace RentMate.Core.Models
 
         public string? Description { get; set; }
 
+        // Khuyết điểm / hiện trạng bên trong có sẵn do chủ đồ khai báo (để trống = cam kết hoạt động tốt 100%)
+        public string? KnownDefects { get; set; }
+
+        // Bật cho đồ giá trị cao: bắt buộc người thuê đã xác thực CCCD mới được đặt thuê
+        public bool RequireVerifiedRenter { get; set; }
+
         public decimal PricePerDay { get; set; }
 
         public decimal DepositAmount { get; set; }

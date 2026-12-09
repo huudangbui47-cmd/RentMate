@@ -69,7 +69,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final pages = _pages;
     final last = _index == pages.length - 1;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: pagePadding),
@@ -201,12 +201,11 @@ class _Capsule extends StatelessWidget {
       width: 148,
       height: 224,
       decoration: BoxDecoration(
-        color: dark ? AppColors.primary : Colors.white,
+        color: dark ? AppColors.primary : AppColors.card,
         borderRadius: BorderRadius.circular(74),
-        border: dark ? null : Border.all(color: AppColors.divider),
-        boxShadow: dark ? null : const [BoxShadow(color: Color(0x16000000), blurRadius: 26, offset: Offset(0, 12))],
+        border: dark ? null : Border.all(color: AppColors.border),
       ),
-      child: Icon(icon, size: 62, color: dark ? Colors.white : AppColors.primary),
+      child: Icon(icon, size: 62, color: dark ? AppColors.accent : AppColors.primary),
     );
   }
 }

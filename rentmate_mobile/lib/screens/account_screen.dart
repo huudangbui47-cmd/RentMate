@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/account_service.dart';
 import '../services/auth_service.dart';
+import '../services/item_service.dart' show formatVnd;
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'notifications_screen.dart';
@@ -14,7 +16,9 @@ import 'favorites_screen.dart';
 import 'wallet_screen.dart';
 import '../services/notification_service.dart';
 import '../widgets/kit.dart';
+import '../widgets/policy_sheet.dart';
 import '../widgets/ubi.dart';
+import 'identity_verification_screen.dart';
 
 /// Màn Tài khoản chuẩn bản thiết kế Carvo (Board 4):
 /// Tiêu đề "Tài khoản" giữa, thẻ hồ sơ #F6F6F6, nhóm menu gọn với icon tròn nền cam nhạt, nút Đăng xuất đỏ.
@@ -131,10 +135,32 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
                 const SizedBox(height: 16),
                 _profileCard(p),
+                if (p.unpaidPenaltyAmount > 0) ...[
+                  const SizedBox(height: 12),
+                  _penaltyWarningCard(p.unpaidPenaltyAmount),
+                ],
                 const SizedBox(height: 16),
                 RcMenuGroup(
                   label: tr('Tiện ích'),
                   children: [
+                    RcMenuItem(
+                      icon: Icons.verified_user_outlined,
+                      title: tr('Xác thực danh tính (CCCD)'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _identityPill(p.identityStatus),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right_rounded, size: 22, color: AppColors.muted),
+                        ],
+                      ),
+                      onTap: () async {
+                        final changed = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(builder: (_) => IdentityVerificationScreen(profile: p)),
+                        );
+                        if (changed == true && mounted) await _reload();
+                      },
+                    ),
                     RcMenuItem(
                       icon: Icons.inventory_2_outlined,
                       title: tr('Đồ cho thuê của tôi'),
@@ -144,9 +170,12 @@ class _AccountScreenState extends State<AccountScreen> {
                     RcMenuItem(
                       icon: Icons.account_balance_wallet_outlined,
                       title: tr('Ví RentMate'),
-                      onTap: () => Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute(builder: (_) => const WalletScreen(standalone: true))),
+                      onTap: () async {
+                        await Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute(builder: (_) => const WalletScreen(standalone: true)));
+                        if (mounted) await _reload();
+                      },
                     ),
                     RcMenuItem(
                       icon: Icons.favorite_border_rounded,
@@ -188,6 +217,11 @@ class _AccountScreenState extends State<AccountScreen> {
                   label: tr('Cài đặt'),
                   children: [
                     RcMenuItem(
+                      icon: Icons.gavel_rounded,
+                      title: tr('Quy định cho thuê'),
+                      onTap: () => showRentalPolicySheet(context, initialTab: 1),
+                    ),
+                    RcMenuItem(
                       icon: Icons.translate_rounded,
                       title: tr('Ngôn ngữ ({0})', [currentLanguage.toUpperCase()]),
                       onTap: () => showLanguagePicker(
@@ -214,6 +248,66 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _identityPill(String status) {
+    final (label, bg, fg) = switch (status) {
+      'Verified' => (tr('Đã xác thực'), AppColors.accentSoft, AppColors.primary),
+      'Pending' => (tr('Chờ duyệt'), AppColors.warning.withValues(alpha: 0.14), AppColors.warning),
+      'Rejected' => (tr('Bị từ chối'), AppColors.error.withValues(alpha: 0.12), AppColors.error),
+      _ => (tr('Chưa xác thực'), AppColors.surface, AppColors.muted),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(label, style: kText(11.5, FontWeight.w600, color: fg)),
+    );
+  }
+
+  Widget _penaltyWarningCard(num amount) {
+    return Material(
+      color: AppColors.error.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppColors.error.withValues(alpha: 0.35)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen(standalone: true)));
+          if (mounted) await _reload();
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Bạn đang có nợ bồi thường {0}', [formatVnd(amount)]),
+                      style: kText(13.5, FontWeight.w600, color: AppColors.error),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr('Nhấn để mở Ví RentMate và thanh toán, mở khóa thuê đồ & rút tiền.'),
+                      style: kText(12, FontWeight.w400, color: AppColors.ink),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.error),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -300,7 +394,7 @@ class ProfileHeroHeader extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(color: AppColors.lilac, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
                   child: busy
                       ? const CircleAvatar(
                           radius: size / 2 - 4,
@@ -437,6 +531,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: TextFormField(
                         controller: _phone,
                         keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
                         decoration: const InputDecoration(
                           prefixIcon: Padding(
                             padding: EdgeInsets.only(left: 14, right: 8),

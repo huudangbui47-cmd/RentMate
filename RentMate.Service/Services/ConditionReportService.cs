@@ -59,12 +59,16 @@ namespace RentMate.Service.Services
             var type = dto.ReportType;
             bool isOwner = rental.Item.OwnerId == userId;
             bool isRenter = rental.RenterId == userId;
+            bool isRenterReport = type == ConditionReportType.RenterReceived || type == ConditionReportType.RenterReturned;
 
-            if (type == ConditionReportType.RenterReceived ? !isRenter : !isOwner)
+            if (isRenterReport ? !isRenter : !isOwner)
             {
-                throw new UnauthorizedAccessException(type == ConditionReportType.RenterReceived
-                    ? "Chỉ người thuê mới lập được biên bản lúc nhận đồ."
-                    : "Chỉ chủ đồ mới lập được biên bản này.");
+                throw new UnauthorizedAccessException(type switch
+                {
+                    ConditionReportType.RenterReceived => "Chỉ người thuê mới lập được biên bản lúc nhận đồ.",
+                    ConditionReportType.RenterReturned => "Chỉ người thuê mới lập được biên bản đóng gói gửi trả.",
+                    _ => "Chỉ chủ đồ mới lập được biên bản này."
+                });
             }
 
             if (!Enum.IsDefined(typeof(ItemCondition), dto.Condition))
@@ -95,32 +99,54 @@ namespace RentMate.Service.Services
                 throw new InvalidOperationException("Biên bản này đã được lập rồi.");
             }
 
+            bool isGhn = rental.DeliveryMethod == DeliveryMethod.Ghn;
+            bool isReturnGhn = rental.ReturnDeliveryMethod == DeliveryMethod.Ghn ||
+                               (rental.ReturnDeliveryMethod == 0 && isGhn);
+
+            // Thống nhất 2 biên bản cho Meetup (RenterReceived, AfterRental) và 4 biên bản cho GHN
             switch (type)
             {
+                case ConditionReportType.BeforeRental when !isGhn:
+                    throw new InvalidOperationException(
+                        "Đơn gặp trực tiếp chỉ cần 2 biên bản (lúc người thuê nhận và lúc chủ đồ nhận lại). Không cần chủ đồ lập biên bản trước khi giao.");
+
                 case ConditionReportType.BeforeRental
                     when rental.Status != RentalStatus.Approved && rental.Status != RentalStatus.WaitingForPickup:
                     throw new InvalidOperationException(
-                        "Biên bản lúc giao chỉ lập được sau khi duyệt và trước khi người thuê nhận đồ.");
+                        "Biên bản lúc giao GHN chỉ lập được sau khi duyệt và trước khi người thuê nhận hàng.");
 
                 case ConditionReportType.RenterReceived when rental.Status != RentalStatus.WaitingForPickup:
                     throw new InvalidOperationException(
                         "Biên bản lúc nhận chỉ lập được khi đơn đã thanh toán và bạn chưa bấm Đã nhận đồ.");
 
-                case ConditionReportType.RenterReceived when !existingTypes.Contains(ConditionReportType.BeforeRental):
+                case ConditionReportType.RenterReceived when isGhn && !existingTypes.Contains(ConditionReportType.BeforeRental):
                     throw new InvalidOperationException(
-                        "Chủ đồ chưa chụp ảnh biên bản lúc giao. Đừng nhận đồ khi chưa có biên bản này.");
+                        "Chủ đồ chưa chụp ảnh biên bản lúc giao hàng GHN. Đừng nhận hàng khi chưa có biên bản này.");
+
+                case ConditionReportType.RenterReturned when !isReturnGhn:
+                    throw new InvalidOperationException(
+                        "Đơn gặp trực tiếp không cần biên bản đóng gói gửi trả; nếu muốn gửi trả qua GHN hãy chuyển chiều trả sang GHN trước.");
+
+                case ConditionReportType.RenterReturned
+                    when rental.Status != RentalStatus.Rented && rental.Status != RentalStatus.Overdue:
+                    throw new InvalidOperationException(
+                        "Biên bản đóng gói gửi trả GHN chỉ lập được khi bạn đang thuê hoặc quá hạn chuẩn bị gửi trả.");
 
                 case ConditionReportType.AfterRental when rental.Status != RentalStatus.Returned:
                     throw new InvalidOperationException(
                         "Biên bản lúc nhận lại chỉ lập được khi người thuê đã trả đồ.");
             }
 
-            // Mốc so sánh: người thuê so với ảnh lúc giao; chủ đồ nhận lại so với ảnh lúc người thuê nhận
+            // Mốc so sánh theo loại biên bản
             string? referenceSummary = type switch
             {
                 ConditionReportType.RenterReceived => await GetSummaryAsync(rentalId, ConditionReportType.BeforeRental),
-                ConditionReportType.AfterRental =>
+                ConditionReportType.RenterReturned =>
                     await GetSummaryAsync(rentalId, ConditionReportType.RenterReceived)
+                    ?? await GetSummaryAsync(rentalId, ConditionReportType.BeforeRental),
+                ConditionReportType.AfterRental =>
+                    await GetSummaryAsync(rentalId, ConditionReportType.RenterReturned)
+                    ?? await GetSummaryAsync(rentalId, ConditionReportType.RenterReceived)
                     ?? await GetSummaryAsync(rentalId, ConditionReportType.BeforeRental),
                 _ => null
             };
@@ -130,6 +156,7 @@ namespace RentMate.Service.Services
             {
                 Mode = type,
                 ItemName = rental.Item.ItemName,
+                KnownDefects = rental.Item.KnownDefects,
                 ReportedCondition = ConditionAiService.ConditionName((int)dto.Condition),
                 Description = dto.Description,
                 DepositAmount = rental.DepositAmount,
@@ -139,21 +166,45 @@ namespace RentMate.Service.Services
                 ListingImages = listingImages
             });
 
-            // Cả 3 giai đoạn: nếu AI phát hiện đồ trong ảnh khác hoàn toàn món đồ gốc / mốc đối chiếu thì chặn không cho lưu biên bản
+            // Phân tách chống lạm dụng AI:
+            // - Bước NGƯỜI GỬI đóng gói đi (BeforeRental, RenterReturned):
+            //   + Nếu AI đang bật nhưng gọi AI lỗi hết sau khi retry → báo thử lại sau vài giây, không để lọt đồ sai!
+            //   + Nếu AI báo khác món → CHẶN lưu để chụp lại đúng đồ.
+            // - Bước NGƯỜI NHẬN mở hộp kiểm hàng (RenterReceived, AfterRental): AI báo khác món → VẪN CHO LƯU làm bằng chứng,
+            //   đánh dấu SuspectedSwap = true và tự động chuyển đơn sang Disputed (khóa tiền tạm giữ) để Admin phân xử!
+            bool isSenderPackingStep = type == ConditionReportType.BeforeRental || type == ConditionReportType.RenterReturned;
+            bool suspectedSwap = false;
+
+            if (isSenderPackingStep && _aiService.IsEnabled && ai == null)
+            {
+                throw new InvalidOperationException(
+                    "Hệ thống AI đối chiếu ảnh đang bận tạm thời (quá tải giới hạn). Vui lòng đợi vài giây rồi bấm Lưu biên bản lại để đảm bảo kiểm tra đúng món đồ.");
+            }
+
             if (ai != null && !ai.SameItem)
             {
                 string detail = string.IsNullOrWhiteSpace(ai.Summary) ? "" : $" ({ai.Summary.Trim()})";
-                string message = type switch
-                {
-                    ConditionReportType.BeforeRental =>
-                        $"AI phát hiện ảnh chụp lúc giao không khớp với món đồ đã đăng{detail}. Vui lòng chụp lại đúng món đồ.",
-                    ConditionReportType.RenterReceived =>
-                        $"AI phát hiện đồ trong ảnh lúc nhận không khớp với món đồ đã đăng hoặc ảnh lúc giao{detail}. Không thể lưu biên bản; nếu nhận sai đồ hãy kiểm tra lại hoặc từ chối nhận.",
-                    _ =>
-                        $"AI phát hiện đồ trong ảnh lúc nhận lại không khớp với món đồ đã giao{detail}. Vui lòng kiểm tra và chụp lại đúng món đồ."
-                };
 
-                throw new InvalidOperationException(message);
+                if (isSenderPackingStep)
+                {
+                    string message = type == ConditionReportType.BeforeRental
+                        ? $"AI phát hiện ảnh chụp lúc giao không khớp với món đồ đã đăng{detail}. Vui lòng chụp lại đúng món đồ."
+                        : $"AI phát hiện ảnh chụp lúc đóng gói gửi trả không khớp với món đồ đã nhận{detail}. Vui lòng chụp lại đúng món đồ trước khi gửi trả.";
+
+                    throw new InvalidOperationException(message);
+                }
+
+                suspectedSwap = true;
+            }
+
+            // Chống bấm đúp khi AI đang phân tích (mất vài giây): kiểm tra lại lần nữa trước khi lưu DB
+            bool duplicateSubmitted = await _unitOfWork.ConditionReports
+                .BuildQuery(c => c.RentalId == rentalId && c.ReportType == type)
+                .AnyAsync();
+
+            if (duplicateSubmitted)
+            {
+                throw new InvalidOperationException("Biên bản này vừa được lưu, vui lòng không bấm nhiều lần.");
             }
 
             var report = new ConditionReport
@@ -163,6 +214,7 @@ namespace RentMate.Service.Services
                 ReportType = type,
                 Condition = dto.Condition,
                 Description = dto.Description?.Trim(),
+                SuspectedSwap = suspectedSwap,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -199,28 +251,73 @@ namespace RentMate.Service.Services
 
             await _unitOfWork.ConditionReports.AddAsync(report);
 
-            string itemText = $"Đơn #{rental.Id} '{rental.Item.ItemName}'";
-            string warning = report.AiSameItem == false ? " AI thấy đồ trong ảnh có thể KHÁC món đã đăng, hãy kiểm tra kỹ." : "";
-
-            switch (type)
+            // Khi chủ đồ chụp biên bản nhận lại (AfterRental), đồng thời xác nhận đã cầm lại hàng trên tay
+            if (type == ConditionReportType.AfterRental)
             {
-                case ConditionReportType.BeforeRental:
-                    await _notificationService.AddAsync(rental.RenterId, NotificationType.System,
-                        "Chủ đồ đã chụp biên bản lúc giao",
-                        $"{itemText}: khi nhận đồ, chụp ảnh đối chiếu rồi mới bấm Đã nhận đồ.{warning}");
-                    break;
+                var trackedForReturn = await _unitOfWork.Rentals.GetByIdAsync(rentalId);
+                if (trackedForReturn != null)
+                {
+                    trackedForReturn.OwnerConfirmedReturnAt ??= DateTime.UtcNow;
+                    if (isReturnGhn)
+                        trackedForReturn.ReturnDeliveredAt ??= DateTime.UtcNow;
+                }
+            }
 
-                case ConditionReportType.RenterReceived:
-                    await _notificationService.AddAsync(rental.Item.OwnerId, NotificationType.System,
-                        "Người thuê đã chụp ảnh lúc nhận đồ",
-                        $"{itemText}: người thuê đã chụp ảnh đối chiếu lúc nhận.{warning}");
-                    break;
+            string itemText = $"Đơn #{rental.Id} '{rental.Item.ItemName}'";
 
-                default:
-                    await _notificationService.AddAsync(rental.RenterId, NotificationType.System,
-                        "Chủ đồ đã lập biên bản nhận lại",
-                        $"{itemText}: chủ đồ đã chụp ảnh lúc nhận lại đồ. Vào Đơn thuê để xem.");
-                    break;
+            if (suspectedSwap)
+            {
+                // Lấy entity có tracking để chuyển trạng thái đơn sang Disputed trong cùng một lần SaveChanges
+                var trackedRental = await _unitOfWork.Rentals.GetByIdAsync(rentalId);
+
+                if (trackedRental != null)
+                {
+                    string stageLabel = type == ConditionReportType.RenterReceived ? "lúc người thuê nhận đồ" : "lúc chủ đồ nhận lại đồ";
+                    string aiDetail = string.IsNullOrWhiteSpace(ai?.Summary) ? "" : $" AI ghi nhận: {ai!.Summary.Trim()}";
+                    string swapReason = $"Cảnh báo nghi giao sai / tráo hàng {stageLabel}.{aiDetail}";
+
+                    trackedRental.Status = RentalStatus.Disputed;
+                    trackedRental.DisputeType = "SuspectedSwap";
+                    trackedRental.DisputedAt = DateTime.UtcNow;
+                    trackedRental.DisputeReason = Truncate(swapReason, 1000);
+                }
+
+                string alertTitle = "Cảnh báo nghi giao sai / tráo hàng";
+                string alertBody =
+                    $"{itemText}: biên bản đã được lưu làm bằng chứng và AI phát hiện đồ trong ảnh có thể KHÁC món gốc. " +
+                    "Đơn đã tự động chuyển sang Tranh chấp và khóa tiền trong Ví tạm giữ để Quản trị viên xác minh, phân xử.";
+
+                await _notificationService.AddAsync(rental.Item.OwnerId, NotificationType.System, alertTitle, alertBody);
+                await _notificationService.AddAsync(rental.RenterId, NotificationType.System, alertTitle, alertBody);
+            }
+            else
+            {
+                switch (type)
+                {
+                    case ConditionReportType.BeforeRental:
+                        await _notificationService.AddAsync(rental.RenterId, NotificationType.System,
+                            "Chủ đồ đã chụp biên bản lúc giao GHN",
+                            $"{itemText}: chủ đồ đã chụp ảnh biên bản trước khi gửi hàng GHN. Khi nhận hàng, hãy chụp ảnh đối chiếu rồi mới bấm Đã nhận đồ.");
+                        break;
+
+                    case ConditionReportType.RenterReceived:
+                        await _notificationService.AddAsync(rental.Item.OwnerId, NotificationType.System,
+                            "Người thuê đã chụp ảnh lúc nhận đồ",
+                            $"{itemText}: người thuê đã chụp ảnh đối chiếu lúc nhận đồ.");
+                        break;
+
+                    case ConditionReportType.RenterReturned:
+                        await _notificationService.AddAsync(rental.Item.OwnerId, NotificationType.System,
+                            "Người thuê đã chụp ảnh đóng gói trả GHN",
+                            $"{itemText}: người thuê đã chụp biên bản tình trạng đồ trước khi gửi trả qua GHN. Vào Đơn thuê để xem.");
+                        break;
+
+                    default:
+                        await _notificationService.AddAsync(rental.RenterId, NotificationType.System,
+                            "Chủ đồ đã lập biên bản nhận lại",
+                            $"{itemText}: chủ đồ đã chụp ảnh lúc nhận lại đồ. Vào Đơn thuê để xem.");
+                        break;
+                }
             }
 
             await _unitOfWork.SaveChangesAsync();
@@ -232,24 +329,27 @@ namespace RentMate.Service.Services
             int rentalId, ConditionReportType reportType)
         {
             // Mốc so sánh theo loại biên bản đang lập
-            ConditionReportType? referenceType = reportType switch
-            {
-                ConditionReportType.RenterReceived => ConditionReportType.BeforeRental,
-                ConditionReportType.AfterRental => ConditionReportType.RenterReceived,
-                _ => null
-            };
-
             var reportImages = new List<string>();
 
-            if (referenceType != null)
+            switch (reportType)
             {
-                reportImages = await GetReportImagesAsync(rentalId, referenceType.Value);
-
-                // Đơn cũ chưa có biên bản người thuê thì so với ảnh lúc giao
-                if (reportImages.Count == 0 && reportType == ConditionReportType.AfterRental)
-                {
+                case ConditionReportType.RenterReceived:
                     reportImages = await GetReportImagesAsync(rentalId, ConditionReportType.BeforeRental);
-                }
+                    break;
+
+                case ConditionReportType.RenterReturned:
+                    reportImages = await GetReportImagesAsync(rentalId, ConditionReportType.RenterReceived);
+                    if (reportImages.Count == 0)
+                        reportImages = await GetReportImagesAsync(rentalId, ConditionReportType.BeforeRental);
+                    break;
+
+                case ConditionReportType.AfterRental:
+                    reportImages = await GetReportImagesAsync(rentalId, ConditionReportType.RenterReturned);
+                    if (reportImages.Count == 0)
+                        reportImages = await GetReportImagesAsync(rentalId, ConditionReportType.RenterReceived);
+                    if (reportImages.Count == 0)
+                        reportImages = await GetReportImagesAsync(rentalId, ConditionReportType.BeforeRental);
+                    break;
             }
 
             // Gửi kèm ảnh tin đăng ở cả 3 giai đoạn (tối đa 3 ảnh) để AI luôn đối chiếu đúng món đồ
@@ -344,6 +444,7 @@ namespace RentMate.Service.Services
                 AiSuggestedCondition = report.AiSuggestedCondition?.ToString(),
                 AiNewDamageFound = report.AiNewDamageFound,
                 AiSameItem = report.AiSameItem,
+                SuspectedSwap = report.SuspectedSwap,
                 AiSuggestedDeduction = report.AiSuggestedDeduction
             };
         }

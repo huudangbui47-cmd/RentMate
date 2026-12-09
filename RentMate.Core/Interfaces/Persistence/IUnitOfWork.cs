@@ -15,6 +15,7 @@ namespace RentMate.Core.Interfaces.Persistence
         IRepository<ConditionReport> ConditionReports { get; }
         IRepository<ConditionReportImage> ConditionReportImages { get; }
         IRepository<Review> Reviews { get; }
+        IRepository<ChatMessage> ChatMessages { get; }
 
         IRepository<Notification> Notifications { get; }
         IRepository<AuditLog> AuditLogs { get; }

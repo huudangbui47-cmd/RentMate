@@ -7,6 +7,8 @@ namespace RentMate.Core.ViewModels
         public int Id { get; set; }
         public string ItemName { get; set; } = string.Empty;
         public string? Description { get; set; }
+        public string? KnownDefects { get; set; }
+        public bool RequireVerifiedRenter { get; set; }
         public string? ImageUrl { get; set; }
         public List<string> ImageUrls { get; set; } = new();
         public string CategoryName { get; set; } = string.Empty;

@@ -16,7 +16,7 @@ class BannerService {
       final blog = <String>[];
       for (final raw in (jsonDecode(res.body) as List)) {
         final map = raw as Map<String, dynamic>;
-        final url = imageFullUrl(map['imageUrl'] as String);
+        final url = imageFullUrl(map['imageUrl'] as String, maxWidth: 900);
         final placement = (map['placement'] ?? 'HomeBackground').toString();
         if (placement == 'OurBlog') {
           blog.add(url);

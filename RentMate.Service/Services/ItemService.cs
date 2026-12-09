@@ -37,6 +37,8 @@ namespace RentMate.Service.Services
             ItemName = i.ItemName,
             Brand = i.Brand,
             Description = i.Description,
+            KnownDefects = i.KnownDefects,
+            RequireVerifiedRenter = i.RequireVerifiedRenter,
             PricePerDay = i.PricePerDay,
             DepositAmount = i.DepositAmount,
 
@@ -144,14 +146,28 @@ namespace RentMate.Service.Services
         {
             await ValidateAsync(dto.ItemName, dto.PricePerDay, dto.DepositAmount, dto.CategoryId, dto.Condition);
             ValidateBrand(dto.Brand);
+            ValidateKnownDefects(dto.KnownDefects);
             ValidateLocation(dto.Province, dto.Area);
             ValidateDiscount(dto.DiscountPercent, dto.DiscountMinDays);
 
+            var trimmedName = dto.ItemName.Trim();
+            var recentCutoff = DateTime.UtcNow.AddSeconds(-30);
+            bool duplicateRecent = await _unitOfWork.Items
+                .BuildQuery(i => i.OwnerId == ownerId && i.ItemName == trimmedName && i.CreatedAt >= recentCutoff)
+                .AnyAsync();
+
+            if (duplicateRecent)
+            {
+                throw new InvalidOperationException("Sản phẩm này vừa được gửi đăng, vui lòng không bấm nhiều lần.");
+            }
+
             var item = new Item
             {
-                ItemName = dto.ItemName.Trim(),
+                ItemName = trimmedName,
                 Brand = NormalizeOptional(dto.Brand),
                 Description = dto.Description?.Trim(),
+                KnownDefects = NormalizeOptional(dto.KnownDefects),
+                RequireVerifiedRenter = dto.RequireVerifiedRenter,
 
                 PricePerDay = dto.PricePerDay,
                 DepositAmount = dto.DepositAmount,
@@ -199,22 +215,27 @@ namespace RentMate.Service.Services
 
             await ValidateAsync(dto.ItemName, dto.PricePerDay, dto.DepositAmount, dto.CategoryId, dto.Condition);
             ValidateBrand(dto.Brand);
+            ValidateKnownDefects(dto.KnownDefects);
             ValidateLocation(dto.Province, dto.Area);
             ValidateDiscount(dto.DiscountPercent, dto.DiscountMinDays);
 
-            // Chỉ đổi tên, mô tả, danh mục mới phải duyệt lại (tránh đăng đồ sạch để được duyệt rồi sửa thành nội dung khác).
-            // Đổi giá, cọc, tình trạng, hãng, nơi nhận đồ thì lưu luôn, đồ vẫn hiện trên app.
+            // Chỉ đổi tên, mô tả, khuyết điểm có sẵn hoặc danh mục mới phải duyệt lại.
+            // Đổi giá, cọc, tình trạng, hãng, nơi nhận đồ, yêu cầu CCCD thì lưu luôn, đồ vẫn hiện trên app.
             string newName = dto.ItemName.Trim();
             string? newDescription = dto.Description?.Trim();
+            string? newKnownDefects = NormalizeOptional(dto.KnownDefects);
 
             bool contentChanged =
                 item.ItemName != newName ||
                 (item.Description ?? string.Empty) != (newDescription ?? string.Empty) ||
+                (item.KnownDefects ?? string.Empty) != (newKnownDefects ?? string.Empty) ||
                 item.CategoryId != dto.CategoryId;
 
             item.ItemName = newName;
             item.Brand = NormalizeOptional(dto.Brand);
             item.Description = newDescription;
+            item.KnownDefects = newKnownDefects;
+            item.RequireVerifiedRenter = dto.RequireVerifiedRenter;
 
             item.Province = dto.Province;
             item.Area = NormalizeArea(dto.Area);
@@ -469,6 +490,8 @@ namespace RentMate.Service.Services
                     Id = i.Id,
                     ItemName = i.ItemName,
                     Description = i.Description,
+                    KnownDefects = i.KnownDefects,
+                    RequireVerifiedRenter = i.RequireVerifiedRenter,
                     ImageUrl = i.Images
                         .OrderByDescending(img => img.IsPrimary).ThenBy(img => img.Id)
                         .Select(img => img.ImageUrl)
@@ -638,6 +661,12 @@ namespace RentMate.Service.Services
         {
             if (brand != null && brand.Trim().Length > 60)
                 throw new ArgumentException("Hãng / thương hiệu tối đa 60 ký tự.");
+        }
+
+        private static void ValidateKnownDefects(string? knownDefects)
+        {
+            if (knownDefects != null && knownDefects.Trim().Length > 1000)
+                throw new ArgumentException("Khuyết điểm / hiện trạng có sẵn tối đa 1000 ký tự.");
         }
 
         private static string? NormalizeOptional(string? value)

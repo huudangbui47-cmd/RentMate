@@ -20,6 +20,7 @@ namespace RentMate.Api.Controllers
         [HttpGet]
         public async Task<IActionResult> Get()
         {
+            Response.Headers.CacheControl = "no-store, no-cache";
             return Ok(await _settingService.GetPublicAsync());
         }
     }

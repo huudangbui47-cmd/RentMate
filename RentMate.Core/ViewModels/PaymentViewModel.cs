@@ -39,6 +39,7 @@ namespace RentMate.Core.ViewModels
             PaymentMethod.Cash => "Tiền mặt",
             PaymentMethod.BankTransfer => "Chuyển khoản",
             PaymentMethod.OnlinePayment => "Thanh toán online",
+            PaymentMethod.Wallet => "Ví RentMate",
             _ => "Không xác định"
         };
     }

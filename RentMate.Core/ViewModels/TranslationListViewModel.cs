@@ -14,6 +14,11 @@ namespace RentMate.Core.ViewModels
         // "" tất cả, "missing" chưa dịch, "machine" AI dịch chưa xem lại
         public string? Filter { get; set; }
 
+        // Lọc theo trang chức năng của app (lưu ở TextResource.Note, vd. "Trang chủ", "Tên danh mục"...)
+        public string? Group { get; set; }
+
+        public List<string> AvailableGroups { get; set; } = new();
+
         public int Page { get; set; } = 1;
 
         public int PageSize { get; set; } = 20;

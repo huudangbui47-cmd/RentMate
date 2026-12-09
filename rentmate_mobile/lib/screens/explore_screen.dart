@@ -521,11 +521,11 @@ class _QuickFinderScreenState extends State<QuickFinderScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                // Nút viền nét đứt cam bo 10 chuẩn mẫu ("+ Add Another Vehicle")
+                // Nút viền nét đứt xanh rừng bo mềm chuẩn Selmate
                 DashedBox(
-                  height: 48,
+                  height: 50,
                   color: AppColors.primary,
-                  radius: 10,
+                  radius: 26,
                   onTap: _openPostItem,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -884,26 +884,28 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
   }
 }
 
-/// Thanh cố định (~60px, nền trắng + viền mảnh dưới) dùng cho Sticky Search + Filter khi cuộn danh sách.
+/// Thanh cố định (~64px, nền #F7F8F7 đồng bộ trang) dùng cho Sticky Search + Filter khi cuộn danh sách.
 class _StickyBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   const _StickyBarDelegate({required this.child});
 
   @override
-  double get minExtent => 60;
+  double get minExtent => 64;
 
   @override
-  double get maxExtent => 60;
+  double get maxExtent => 64;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      height: 60,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      height: 64,
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        border: Border(
+          bottom: BorderSide(color: shrinkOffset > 2 ? AppColors.border : Colors.transparent),
+        ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: pagePadding, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: pagePadding, vertical: 8),
       alignment: Alignment.center,
       child: child,
     );
@@ -921,37 +923,40 @@ class _StickyFilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = badge > 0;
     final btn = Material(
-      color: AppColors.primary,
-      borderRadius: BorderRadius.circular(10),
+      color: active ? AppColors.primary : AppColors.card,
+      shape: CircleBorder(
+        side: BorderSide(color: active ? AppColors.primary : AppColors.border),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        customBorder: const CircleBorder(),
         onTap: onTap,
         child: SizedBox(
-          width: 46,
-          height: 46,
+          width: 48,
+          height: 48,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              const Icon(Icons.tune_rounded, size: 21, color: Colors.white),
-              if (badge > 0)
+              Icon(Icons.tune_rounded, size: 20, color: active ? Colors.white : AppColors.ink),
+              if (active)
                 Positioned(
-                  top: -4,
-                  right: -4,
+                  top: -2,
+                  right: -2,
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 18),
                     height: 18,
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.ink,
+                      color: AppColors.accent,
                       borderRadius: BorderRadius.circular(9),
                       border: Border.all(color: Colors.white, width: 1.5),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       '$badge',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, height: 1),
+                      style: const TextStyle(color: AppColors.ink, fontSize: 10, fontWeight: FontWeight.w700, height: 1),
                     ),
                   ),
                 ),

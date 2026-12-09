@@ -19,8 +19,22 @@ namespace RentMate.Service.Services
         private const int AutoTranslateBatch = 40;
         private const int AutoTranslateParallel = 4;
 
-        // File câu chữ gốc của app kèm bản tiếng Anh (Resources/app-texts.json, nhúng vào dll)
+        // File câu chữ gốc của app kèm bản tiếng Anh và phân nhóm theo trang chức năng (nhúng vào dll)
         private const string DefaultTextsResource = "RentMate.Service.Resources.app-texts.json";
+        private const string DefaultTextGroupsResource = "RentMate.Service.Resources.app-text-groups.json";
+
+        private static readonly string[] PreferredGroupOrder =
+        {
+            "Trang chủ",
+            "Tìm kiếm & Danh mục",
+            "Chi tiết đồ & Đặt thuê",
+            "Đơn thuê & Giao nhận",
+            "Đăng / Sửa đồ",
+            "Ví & Thanh toán",
+            "Tài khoản & Đăng nhập",
+            "Tên danh mục",
+            "Thông báo & Chung"
+        };
 
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditLogService _auditLogService;
@@ -206,12 +220,14 @@ namespace RentMate.Service.Services
         // TRANG QUẢN TRỊ: BẢN DỊCH
         // =========================
 
-        public async Task<TranslationListViewModel?> SearchTextsAsync(int languageId, string? searchTerm, string? filter, int page = 1)
+        public async Task<TranslationListViewModel?> SearchTextsAsync(int languageId, string? searchTerm, string? filter, string? group = null, int page = 1)
         {
             var language = await _unitOfWork.AppLanguages.BuildQuery(l => l.Id == languageId).FirstOrDefaultAsync();
 
             if (language == null)
                 return null;
+
+            string? normalizedGroup = string.IsNullOrWhiteSpace(group) ? null : group.Trim();
 
             var query = _unitOfWork.TextResources.BuildQuery(t => true);
 
@@ -219,6 +235,14 @@ namespace RentMate.Service.Services
             {
                 string term = searchTerm.Trim();
                 query = query.Where(t => t.Key.Contains(term) || t.Translations.Any(x => x.LanguageId == languageId && x.Value.Contains(term)));
+            }
+
+            if (normalizedGroup != null)
+            {
+                if (normalizedGroup == "__ungrouped__")
+                    query = query.Where(t => t.Note == null || t.Note == "");
+                else
+                    query = query.Where(t => t.Note == normalizedGroup);
             }
 
             if (filter == "missing")
@@ -244,6 +268,21 @@ namespace RentMate.Service.Services
                 })
                 .ToListAsync();
 
+            var rawGroups = await _unitOfWork.TextResources
+                .BuildQuery(t => t.Note != null && t.Note != "")
+                .Select(t => t.Note!)
+                .Distinct()
+                .ToListAsync();
+
+            var availableGroups = rawGroups
+                .OrderBy(g =>
+                {
+                    int idx = Array.IndexOf(PreferredGroupOrder, g);
+                    return idx >= 0 ? idx : PreferredGroupOrder.Length;
+                })
+                .ThenBy(g => g)
+                .ToList();
+
             return new TranslationListViewModel
             {
                 LanguageId = language.Id,
@@ -251,6 +290,8 @@ namespace RentMate.Service.Services
                 LanguageName = language.Name,
                 SearchTerm = searchTerm,
                 Filter = filter,
+                Group = normalizedGroup,
+                AvailableGroups = availableGroups,
                 Page = page,
                 PageSize = PageSize,
                 TotalCount = totalCount,
@@ -390,17 +431,43 @@ namespace RentMate.Service.Services
             await _unitOfWork.SaveChangesAsync();
         }
 
-        // Nạp câu chữ gốc của app và bản tiếng Anh có sẵn. Chỉ thêm cái còn thiếu, không ghi đè bản dịch admin đã sửa.
+        // Nạp câu chữ gốc của app và bản tiếng Anh có sẵn, đồng thời gắn nhóm trang chức năng cho các câu chưa phân nhóm.
+        // Chỉ thêm cái còn thiếu, không ghi đè bản dịch admin đã sửa.
         public async Task<(int NewTexts, int NewTranslations)> ImportDefaultsAsync(string? actorUserId, string ipAddress)
         {
             var defaults = ReadDefaultTexts();
+            var defaultGroups = ReadDefaultTextGroups();
 
-            var existingKeys = await _unitOfWork.TextResources
+            var existingRows = await _unitOfWork.TextResources
                 .BuildQuery(t => true)
-                .ToDictionaryAsync(t => t.Key, t => t.Id);
+                .Select(t => new { t.Id, t.Key, t.Note })
+                .ToListAsync();
+
+            var existingKeys = existingRows.ToDictionary(t => t.Key, t => t.Id);
+
+            // Gắn lại nhóm trang chức năng cho các câu cũ chưa có Note (lấy entity tracked để cập nhật)
+            var idsNeedingGroup = existingRows
+                .Where(t => string.IsNullOrWhiteSpace(t.Note) && defaultGroups.ContainsKey(t.Key))
+                .Select(t => t.Id)
+                .ToList();
+
+            int updatedGroups = 0;
+            if (idsNeedingGroup.Count > 0)
+            {
+                var trackedResources = await _unitOfWork.TextResources.GetByIdsAsync(idsNeedingGroup);
+                foreach (var res in trackedResources)
+                {
+                    if (string.IsNullOrWhiteSpace(res.Note) && defaultGroups.TryGetValue(res.Key, out var grp))
+                    {
+                        res.Note = grp;
+                        updatedGroups++;
+                    }
+                }
+            }
 
             var english = await _unitOfWork.AppLanguages.BuildQuery(l => l.Code == "en").FirstOrDefaultAsync();
             AppLanguage? newEnglish = null;
+            AppLanguage? trackedEnglish = null;
 
             if (english == null)
             {
@@ -409,7 +476,7 @@ namespace RentMate.Service.Services
             }
             else
             {
-                (await _unitOfWork.AppLanguages.GetByIdAsync(english.Id))!.UpdatedAt = DateTime.UtcNow;
+                trackedEnglish = await _unitOfWork.AppLanguages.GetByIdAsync(english.Id);
             }
 
             var translatedIds = english == null
@@ -430,8 +497,10 @@ namespace RentMate.Service.Services
 
                 if (!existingKeys.TryGetValue(key, out int resourceId))
                 {
-                    resource = new TextResource { Key = key, CreatedAt = DateTime.UtcNow };
+                    defaultGroups.TryGetValue(key, out var groupName);
+                    resource = new TextResource { Key = key, Note = groupName, CreatedAt = DateTime.UtcNow };
                     await _unitOfWork.TextResources.AddAsync(resource);
+                    existingKeys[key] = 0;
                     newTexts++;
                 }
                 else if (translatedIds.Contains(resourceId))
@@ -456,6 +525,10 @@ namespace RentMate.Service.Services
             }
 
             // Tên danh mục cũng là câu cần dịch (app hiện tên danh mục theo ngôn ngữ đang chọn)
+            var defaultsLower = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (k, v) in defaults)
+                defaultsLower.TryAdd(k.Trim(), v);
+
             var categoryNames = await _unitOfWork.Categories
                 .BuildQuery(c => true)
                 .Select(c => c.CategoryName)
@@ -464,19 +537,44 @@ namespace RentMate.Service.Services
 
             foreach (var name in categoryNames)
             {
-                if (name.Length > 450 || existingKeys.ContainsKey(name) || defaults.ContainsKey(name))
+                if (name.Length > 450 || existingKeys.ContainsKey(name))
                     continue;
 
-                await _unitOfWork.TextResources.AddAsync(new TextResource { Key = name, Note = "Tên danh mục", CreatedAt = DateTime.UtcNow });
+                var catResource = new TextResource { Key = name, Note = "Tên danh mục", CreatedAt = DateTime.UtcNow };
+                await _unitOfWork.TextResources.AddAsync(catResource);
                 existingKeys[name] = 0;
                 newTexts++;
+
+                // Nếu tên danh mục có sẵn bản dịch trong từ điển mặc định (không phân biệt hoa thường) thì nạp luôn
+                if (defaultsLower.TryGetValue(name.Trim(), out var enCat))
+                {
+                    var translation = new TextTranslation
+                    {
+                        TextResource = catResource,
+                        Value = enCat,
+                        IsMachineTranslated = false,
+                        UpdatedAt = DateTime.UtcNow
+                    };
+                    if (newEnglish != null)
+                        translation.Language = newEnglish;
+                    else
+                        translation.LanguageId = english!.Id;
+
+                    await _unitOfWork.TextTranslations.AddAsync(translation);
+                    newTranslations++;
+                }
             }
 
-            if (newTexts == 0 && newTranslations == 0 && newEnglish == null)
+            if (newTexts == 0 && newTranslations == 0 && updatedGroups == 0 && newEnglish == null)
                 return (0, 0);
 
+            if (trackedEnglish != null && (newTranslations > 0 || newTexts > 0))
+                trackedEnglish.UpdatedAt = DateTime.UtcNow;
+
             await _auditLogService.RecordAsync("ImportTexts", "TextResource", null,
-                $"Nạp câu chữ gốc của app: {newTexts} câu mới, {newTranslations} bản dịch tiếng Anh", ipAddress, actorUserId);
+                $"Nạp câu chữ gốc của app: {newTexts} câu mới, {newTranslations} bản dịch tiếng Anh" +
+                (updatedGroups > 0 ? $", phân nhóm {updatedGroups} câu" : ""),
+                ipAddress, actorUserId);
 
             await _unitOfWork.SaveChangesAsync();
 
@@ -567,6 +665,15 @@ namespace RentMate.Service.Services
         {
             using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(DefaultTextsResource)
                 ?? throw new InvalidOperationException("Không tìm thấy file câu chữ gốc của app.");
+
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? new();
+        }
+
+        private static Dictionary<string, string> ReadDefaultTextGroups()
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(DefaultTextGroupsResource);
+            if (stream == null)
+                return new();
 
             return JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? new();
         }

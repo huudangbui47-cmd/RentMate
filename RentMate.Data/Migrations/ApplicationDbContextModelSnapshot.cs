@@ -218,6 +218,18 @@ namespace RentMate.Data.Migrations
                     b.Property<string>("BankName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("CitizenIdBackUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CitizenIdFrontUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CitizenIdNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
@@ -236,6 +248,16 @@ namespace RentMate.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("IdentityRejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("IdentityStatus")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("IdentityVerifiedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -253,6 +275,9 @@ namespace RentMate.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int>("OwnerFaultCancelCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("nvarchar(max)");
 
@@ -269,11 +294,19 @@ namespace RentMate.Data.Migrations
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<decimal>("UnpaidPenaltyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CitizenIdNumber")
+                        .IsUnique()
+                        .HasFilter("[CitizenIdNumber] IS NOT NULL");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -415,6 +448,39 @@ namespace RentMate.Data.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("RentMate.Core.Models.ChatMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("ChatMessageId");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RentalId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SenderId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("RentalId", "CreatedAt");
+
+                    b.ToTable("ChatMessages");
+                });
+
             modelBuilder.Entity("RentMate.Core.Models.ConditionReport", b =>
                 {
                     b.Property<int>("Id")
@@ -466,6 +532,9 @@ namespace RentMate.Data.Migrations
 
                     b.Property<int>("ReportType")
                         .HasColumnType("int");
+
+                    b.Property<bool>("SuspectedSwap")
+                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 
@@ -574,6 +643,10 @@ namespace RentMate.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("KnownDefects")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("OwnerId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -589,6 +662,9 @@ namespace RentMate.Data.Migrations
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("RequireVerifiedRenter")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -755,25 +831,64 @@ namespace RentMate.Data.Migrations
                     b.Property<int>("DiscountPercent")
                         .HasColumnType("int");
 
+                    b.Property<string>("DisputeEvidenceUrls")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("DisputeReason")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("DisputeType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<DateTime?>("DisputedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<decimal>("EarlyReturnRefund")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("ExceedDepositPenalty")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime?>("ExpectedDeliveryAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("HiddenDefectReportedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("ItemId")
                         .HasColumnType("int");
 
+                    b.Property<int>("LateDays")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("LateDeliveryRefund")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("LateFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("OwnerConfirmedReturnAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("PendingExtensionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("PendingExtensionEndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PendingExtensionRequestedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<decimal>("PlatformFeeRate")
                         .ValueGeneratedOnAdd()
@@ -801,6 +916,26 @@ namespace RentMate.Data.Migrations
                     b.Property<string>("ResolutionNote")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReturnDeliveredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ReturnDeliveryMethod")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReturnPickedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReturnShippingCreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("ReturnShippingFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ReturnShippingOrderCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime?>("ReturnedAt")
                         .HasColumnType("datetime2");
@@ -924,8 +1059,7 @@ namespace RentMate.Data.Migrations
 
                     b.Property<string>("Value")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -1132,6 +1266,25 @@ namespace RentMate.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ParentCategory");
+                });
+
+            modelBuilder.Entity("RentMate.Core.Models.ChatMessage", b =>
+                {
+                    b.HasOne("RentMate.Core.Models.Rental", "Rental")
+                        .WithMany("ChatMessages")
+                        .HasForeignKey("RentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RentMate.Core.Models.ApplicationUser", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Rental");
+
+                    b.Navigation("Sender");
                 });
 
             modelBuilder.Entity("RentMate.Core.Models.ConditionReport", b =>
@@ -1361,6 +1514,8 @@ namespace RentMate.Data.Migrations
 
             modelBuilder.Entity("RentMate.Core.Models.Rental", b =>
                 {
+                    b.Navigation("ChatMessages");
+
                     b.Navigation("ConditionReports");
 
                     b.Navigation("Payments");

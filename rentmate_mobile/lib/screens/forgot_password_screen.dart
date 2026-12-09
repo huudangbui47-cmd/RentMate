@@ -169,7 +169,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       errorBorder: InputBorder.none,
                       focusedErrorBorder: InputBorder.none,
                     ),
-                    validator: (v) => (v == null || !v.contains('@')) ? tr('Email không hợp lệ') : null,
+                    validator: emailError,
                   ),
                 ),
               ],

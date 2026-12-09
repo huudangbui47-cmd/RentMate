@@ -15,6 +15,17 @@ namespace RentMate.Data.Configurations.Identity
             builder.HasIndex(u => u.PhoneNumber)
                 .IsUnique()
                 .HasFilter("[PhoneNumber] IS NOT NULL");
+
+            // Mỗi số CCCD chỉ gắn 1 tài khoản (chặn tài khoản bị khóa lập nick mới bằng CCCD cũ)
+            builder.Property(u => u.CitizenIdNumber).HasMaxLength(20);
+            builder.Property(u => u.CitizenIdFrontUrl).HasMaxLength(500);
+            builder.Property(u => u.CitizenIdBackUrl).HasMaxLength(500);
+            builder.Property(u => u.IdentityRejectionReason).HasMaxLength(500);
+            builder.Property(u => u.UnpaidPenaltyAmount).HasPrecision(18, 2);
+
+            builder.HasIndex(u => u.CitizenIdNumber)
+                .IsUnique()
+                .HasFilter("[CitizenIdNumber] IS NOT NULL");
         }
     }
 }

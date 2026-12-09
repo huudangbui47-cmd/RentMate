@@ -9,7 +9,8 @@ namespace RentMate.Service.DTOs.Auth
         public string FullName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Vui lòng nhập email.")]
-        [EmailAddress(ErrorMessage = "Email không hợp lệ.")]
+        [MaxLength(256, ErrorMessage = "Email tối đa 256 ký tự.")]
+        [RegularExpression(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$", ErrorMessage = "Email không đúng định dạng (vd. ten@gmail.com).")]
         public string Email { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Vui lòng nhập số điện thoại.")]
@@ -19,5 +20,9 @@ namespace RentMate.Service.DTOs.Auth
         [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
         [MinLength(6, ErrorMessage = "Mật khẩu phải có ít nhất 6 ký tự.")]
         public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Vui lòng nhập mã xác nhận.")]
+        [RegularExpression(@"^\d{6}$", ErrorMessage = "Mã xác nhận gồm 6 chữ số.")]
+        public string Code { get; set; } = string.Empty;
     }
 }

@@ -21,6 +21,7 @@ class ConditionReport {
   final String? aiSuggestedCondition;
   final bool? aiNewDamageFound;
   final bool? aiSameItem;
+  final bool suspectedSwap;
   final num? aiSuggestedDeduction;
 
   ConditionReport.fromJson(Map<String, dynamic> j)
@@ -34,16 +35,18 @@ class ConditionReport {
       aiSuggestedCondition = j['aiSuggestedCondition'] as String?,
       aiNewDamageFound = j['aiNewDamageFound'] as bool?,
       aiSameItem = j['aiSameItem'] as bool?,
+      suspectedSwap = (j['suspectedSwap'] ?? false) as bool,
       aiSuggestedDeduction = j['aiSuggestedDeduction'] as num?;
 
   bool get hasAi => aiSummary != null && aiSummary!.isNotEmpty;
 }
 
 // Theo enum ConditionReportType trong RentMate.Core.
-const reportTypeValues = {'BeforeRental': 1, 'AfterRental': 2, 'RenterReceived': 3};
+const reportTypeValues = {'BeforeRental': 1, 'AfterRental': 2, 'RenterReceived': 3, 'RenterReturned': 4};
 Map<String, String> get reportTypeLabels => {
-  'BeforeRental': tr('Chủ đồ chụp lúc giao'),
+  'BeforeRental': tr('Chủ đồ chụp lúc giao (GHN)'),
   'RenterReceived': tr('Người thuê chụp lúc nhận'),
+  'RenterReturned': tr('Người thuê đóng gói gửi trả (GHN)'),
   'AfterRental': tr('Chủ đồ chụp lúc nhận lại'),
 };
 

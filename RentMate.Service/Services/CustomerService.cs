@@ -31,25 +31,32 @@ namespace RentMate.Service.Services
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditLogService _auditLogService;
+        private readonly INotificationService _notificationService;
         private readonly IEmailService _emailService;
 
-        public CustomerService(UserManager<ApplicationUser> userManager, IUnitOfWork unitOfWork, IAuditLogService auditLogService, IEmailService emailService)
+        public CustomerService(UserManager<ApplicationUser> userManager, IUnitOfWork unitOfWork, IAuditLogService auditLogService, INotificationService notificationService, IEmailService emailService)
         {
             _userManager = userManager;
             _unitOfWork = unitOfWork;
             _auditLogService = auditLogService;
+            _notificationService = notificationService;
             _emailService = emailService;
         }
 
-        public async Task<CustomerListViewModel> SearchAsync(string? searchTerm, bool? isActive, int page = 1)
+        public async Task<CustomerListViewModel> SearchAsync(string? searchTerm, bool? isActive, IdentityStatus? identityStatus = null, int page = 1)
         {
             var customerIds = (await _userManager.GetUsersInRoleAsync("User"))
                 .Select(u => u.Id)
                 .ToList();
 
-            var query = _userManager.Users
+            var baseQuery = _userManager.Users
                 .AsNoTracking()
                 .Where(u => customerIds.Contains(u.Id));
+
+            int pendingIdentityCount = await baseQuery
+                .CountAsync(u => u.IdentityStatus == IdentityStatus.Pending);
+
+            var query = baseQuery;
 
             if (!string.IsNullOrWhiteSpace(searchTerm))
             {
@@ -58,18 +65,23 @@ namespace RentMate.Service.Services
                 query = query.Where(u =>
                     u.FullName.Contains(keyword) ||
                     (u.Email != null && u.Email.Contains(keyword)) ||
-                    (u.PhoneNumber != null && u.PhoneNumber.Contains(keyword)));
+                    (u.PhoneNumber != null && u.PhoneNumber.Contains(keyword)) ||
+                    (u.CitizenIdNumber != null && u.CitizenIdNumber.Contains(keyword)));
             }
 
             if (isActive.HasValue)
                 query = query.Where(u => u.IsActive == isActive.Value);
+
+            if (identityStatus.HasValue)
+                query = query.Where(u => u.IdentityStatus == identityStatus.Value);
 
             int totalCount = await query.CountAsync();
             const int pageSize = 10;
             page = Math.Clamp(page, 1, Math.Max(1, (totalCount + pageSize - 1) / pageSize));
 
             var customers = await query
-                .OrderByDescending(u => u.CreatedAt)
+                .OrderByDescending(u => u.IdentityStatus == IdentityStatus.Pending)
+                .ThenByDescending(u => u.CreatedAt)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(u => new CustomerViewModel
                 {
@@ -82,7 +94,15 @@ namespace RentMate.Service.Services
                     IsActive = u.IsActive,
                     CreatedAt = u.CreatedAt,
                     ItemCount = u.Items.Count,
-                    RentalCount = u.Rentals.Count
+                    RentalCount = u.Rentals.Count,
+                    CitizenIdNumber = u.CitizenIdNumber,
+                    CitizenIdFrontUrl = u.CitizenIdFrontUrl,
+                    CitizenIdBackUrl = u.CitizenIdBackUrl,
+                    IdentityStatus = u.IdentityStatus,
+                    IdentityRejectionReason = u.IdentityRejectionReason,
+                    IdentityVerifiedAt = u.IdentityVerifiedAt,
+                    UnpaidPenaltyAmount = u.UnpaidPenaltyAmount,
+                    OwnerFaultCancelCount = u.OwnerFaultCancelCount
                 })
                 .ToListAsync();
 
@@ -90,6 +110,8 @@ namespace RentMate.Service.Services
             {
                 SearchTerm = searchTerm,
                 IsActive = isActive,
+                IdentityStatus = identityStatus,
+                PendingIdentityCount = pendingIdentityCount,
                 Customers = customers,
                 Page = page, PageSize = pageSize, TotalCount = totalCount
             };
@@ -232,6 +254,98 @@ namespace RentMate.Service.Services
 
             if (!string.IsNullOrEmpty(oldEmail) && !string.Equals(oldEmail, email, StringComparison.OrdinalIgnoreCase))
                 await TrySendAsync(oldEmail, "Thông tin tài khoản RentMate của bạn vừa được cập nhật", body);
+        }
+
+        public async Task ApproveIdentityAsync(string id, string actorUserId, string ipAddress)
+        {
+            var customer = await FindCustomerAsync(id);
+
+            if (customer.IdentityStatus != IdentityStatus.Pending)
+                throw new InvalidOperationException("Khách hàng này không ở trạng thái chờ duyệt CCCD.");
+
+            customer.IdentityStatus = IdentityStatus.Verified;
+            customer.IdentityVerifiedAt = DateTime.UtcNow;
+            customer.IdentityRejectionReason = null;
+
+            await _unitOfWork.BeginTransactionAsync();
+            try
+            {
+                var result = await _userManager.UpdateAsync(customer);
+                if (!result.Succeeded)
+                    throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
+
+                await _auditLogService.RecordAsync(
+                    "ApproveIdentity",
+                    "Customer",
+                    customer.Id,
+                    $"Duyệt xác thực CCCD cho khách hàng {customer.FullName} ({customer.Email}).",
+                    ipAddress,
+                    actorUserId);
+
+                await _notificationService.AddAsync(
+                    customer.Id,
+                    NotificationType.System,
+                    "Xác thực CCCD thành công",
+                    "Hồ sơ CCCD của bạn đã được duyệt. Bạn có thể thuê các món đồ giá trị cao có yêu cầu xác thực danh tính.");
+
+                await _unitOfWork.SaveChangesAsync();
+                await _unitOfWork.CommitTransactionAsync();
+            }
+            catch
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                throw;
+            }
+        }
+
+        public async Task RejectIdentityAsync(string id, string reason, string actorUserId, string ipAddress)
+        {
+            reason = (reason ?? string.Empty).Trim();
+            if (reason.Length == 0)
+                throw new InvalidOperationException("Vui lòng nhập lý do từ chối CCCD để khách biết cần chụp lại gì.");
+            if (reason.Length > 500)
+                throw new InvalidOperationException("Lý do từ chối tối đa 500 ký tự.");
+
+            var customer = await FindCustomerAsync(id);
+
+            if (customer.IdentityStatus != IdentityStatus.Pending)
+                throw new InvalidOperationException("Khách hàng này không ở trạng thái chờ duyệt CCCD.");
+
+            customer.IdentityStatus = IdentityStatus.Rejected;
+            customer.IdentityRejectionReason = reason;
+            customer.IdentityVerifiedAt = null;
+            // Giải phóng số CCCD nếu bị nhập sai / từ chối để khách nhập lại
+            customer.CitizenIdNumber = null;
+
+            await _unitOfWork.BeginTransactionAsync();
+            try
+            {
+                var result = await _userManager.UpdateAsync(customer);
+                if (!result.Succeeded)
+                    throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
+
+                await _auditLogService.RecordAsync(
+                    "RejectIdentity",
+                    "Customer",
+                    customer.Id,
+                    $"Từ chối xác thực CCCD của {customer.FullName} ({customer.Email}). Lý do: {reason}",
+                    ipAddress,
+                    actorUserId);
+
+                await _notificationService.AddAsync(
+                    customer.Id,
+                    NotificationType.System,
+                    "Hồ sơ CCCD bị từ chối",
+                    $"Lý do: {reason}. Vui lòng vào Tài khoản > Xác thực danh tính để gửi lại.");
+
+                await _unitOfWork.SaveChangesAsync();
+                await _unitOfWork.CommitTransactionAsync();
+            }
+            catch
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                throw;
+            }
         }
 
         private const string ConcurrencyMessage = "Khách hàng này vừa được cập nhật ở nơi khác. Vui lòng tải lại trang rồi sửa lại.";

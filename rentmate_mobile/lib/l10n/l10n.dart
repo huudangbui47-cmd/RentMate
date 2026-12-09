@@ -50,6 +50,12 @@ AppLanguage get currentAppLanguage =>
 
 /// Bản dịch của ngôn ngữ đang dùng (tải từ API).
 Map<String, String> _texts = const {};
+Map<String, String> _textsLower = const {};
+
+void _setTexts(Map<String, String> map) {
+  _texts = map;
+  _textsLower = {for (final e in map.entries) e.key.trim().toLowerCase(): e.value};
+}
 
 /// Gọi khi mở app (trước runApp): đọc lựa chọn đã lưu, tải danh sách ngôn ngữ và bản dịch mới nhất.
 Future<void> loadLanguage() async {
@@ -64,13 +70,13 @@ Future<void> loadLanguage() async {
   final code = prefs.getString(_prefLanguage) ?? 'vi';
   if (code == 'vi') return;
 
-  _texts = _readCachedPack(prefs, code);
+  _setTexts(_readCachedPack(prefs, code));
   appLocale.value = Locale(code);
 
   await _refreshLanguages(prefs);
   // Ngôn ngữ đã bị quản trị viên ẩn thì về tiếng Việt
   if (!appLanguages.any((l) => l.code == code)) {
-    _texts = const {};
+    _setTexts(const {});
     appLocale.value = const Locale('vi');
     await prefs.setString(_prefLanguage, 'vi');
     return;
@@ -88,14 +94,15 @@ Future<List<AppLanguage>> fetchLanguages() async {
   return appLanguages;
 }
 
-/// Đổi ngôn ngữ: tải bản dịch trước rồi mới đổi để màn hình hiện đúng ngay.
+/// Đổi ngôn ngữ: luôn kiểm tra phiên bản mới nhất từ server trước khi tải bản dịch để hiện thay đổi ngay.
 Future<void> setLanguage(String code) async {
   final prefs = await SharedPreferences.getInstance();
   if (code != 'vi') {
-    _texts = _readCachedPack(prefs, code);
+    _setTexts(_readCachedPack(prefs, code));
+    await _refreshLanguages(prefs);
     await _downloadPack(prefs, code);
   } else {
-    _texts = const {};
+    _setTexts(const {});
   }
   await prefs.setString(_prefLanguage, code);
   appLocale.value = Locale(code);
@@ -110,7 +117,7 @@ String tr(String vi, [List<Object?> args = const []]) {
   final code = currentLanguage;
   String? translated;
   if (code != 'vi') {
-    translated = _texts[vi];
+    translated = _texts[vi] ?? _textsLower[vi.trim().toLowerCase()];
     if (translated == null && code == 'en') {
       translated = en[vi] ?? _enLower[vi.trim().toLowerCase()];
     }
@@ -173,7 +180,7 @@ Future<void> _downloadPack(SharedPreferences prefs, String code) async {
     if (res.statusCode != 200) return;
     final body = utf8.decode(res.bodyBytes);
     final j = jsonDecode(body) as Map<String, dynamic>;
-    _texts = (j['texts'] as Map<String, dynamic>).map((k, v) => MapEntry(k, v as String));
+    _setTexts((j['texts'] as Map<String, dynamic>).map((k, v) => MapEntry(k, v as String)));
     await prefs.setString(_prefPack(code), body);
   } catch (_) {
     // Mất mạng: dùng bản đã lưu

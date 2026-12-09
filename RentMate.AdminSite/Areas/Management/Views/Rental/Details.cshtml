@@ -1,5 +1,6 @@
 @model RentalDetailsViewModel
 @inject IConfiguration Configuration
+@inject IWebHostEnvironment Env
 
 @{
     ViewData["Title"] = $"Đơn thuê #{Model.Id}";
@@ -41,6 +42,64 @@
     </div>
 </div>
 
+@if (Env.IsDevelopment() &&
+    (Model.Status == RentalStatus.WaitingForPickup ||
+     Model.Status == RentalStatus.Rented ||
+     Model.Status == RentalStatus.Returned ||
+     Model.Status == RentalStatus.DamageClaimed))
+{
+    <div class="card mb-4 border border-warning">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0">⏱ Công cụ Tua Thời Gian (Hỗ trợ Test &amp; Demo)</h5>
+            <span class="admin-badge admin-badge-warning">Chỉ hiện ở môi trường Development</span>
+        </div>
+        <div class="card-body">
+            <p class="small text-muted mb-3">
+                Dùng để kiểm thử nhanh các mốc thời gian mà không cần chờ đủ giờ/ngày. Thao tác sẽ được ghi vào Nhật ký quản trị.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                @if (Model.Status == RentalStatus.Rented)
+                {
+                    <form asp-action="DevTimeTravel" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="actionType" value="expire-inspection" />
+                        <button type="submit" class="btn btn-sm btn-outline-warning">
+                            Tua qua khung giờ test lỗi ẩn
+                        </button>
+                    </form>
+                    <form asp-action="DevTimeTravel" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="actionType" value="make-overdue" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            Tua đơn sang Quá hạn trả 2 ngày (Overdue)
+                        </button>
+                    </form>
+                }
+                @if (Model.Status == RentalStatus.WaitingForPickup && string.IsNullOrWhiteSpace(Model.ShippingOrderCode))
+                {
+                    <form asp-action="DevTimeTravel" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="actionType" value="owner-delayed" />
+                        <button type="submit" class="btn btn-sm btn-outline-warning">
+                            Tua chủ đồ chậm giao &gt; 24h
+                        </button>
+                    </form>
+                }
+                @if (Model.Status == RentalStatus.Returned || Model.Status == RentalStatus.DamageClaimed)
+                {
+                    <form asp-action="DevTimeTravel" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="actionType" value="expire-inspection-days" />
+                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                            Tua quá hạn 3 ngày chờ kiểm tra trả đồ
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+}
+
 <div class="row g-4 mb-4">
     <div class="col-lg-8">
         <div class="card h-100">
@@ -48,7 +107,15 @@
             <div class="card-body">
                 <dl class="row mb-0 rm-detail-list">
                     <dt class="col-sm-4">Đồ thuê</dt>
-                    <dd class="col-sm-8 fw-semibold">@Model.ItemName <small class="text-muted">(@Model.CategoryName)</small></dd>
+                    <dd class="col-sm-8 fw-semibold">
+                        @Model.ItemName <small class="text-muted">(@Model.CategoryName)</small>
+                        @if (!string.IsNullOrWhiteSpace(Model.ItemKnownDefects))
+                        {
+                            <div class="small text-warning fw-normal mt-1">
+                                <strong>Khuyết điểm chủ đồ khai báo sẵn:</strong> @Model.ItemKnownDefects
+                            </div>
+                        }
+                    </dd>
 
                     <dt class="col-sm-4">Thời gian thuê</dt>
                     <dd class="col-sm-8">@Model.StartDate.ToString("dd/MM/yyyy") – @Model.EndDate.ToString("dd/MM/yyyy") (@Model.NumberOfDays ngày)</dd>
@@ -65,18 +132,105 @@
                     <dt class="col-sm-4">Ghi chú</dt>
                     <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.RequestNote) ? "—" : Model.RequestNote)</dd>
 
-                    <dt class="col-sm-4">Giao nhận</dt>
+                    <dt class="col-sm-4">Giao nhận chiều đi</dt>
                     <dd class="col-sm-8">
                         @Model.DeliveryMethodText
                         @if (Model.ShippingOrderCode != null)
                         {
-                            <span class="text-muted">· mã vận đơn @Model.ShippingOrderCode@(Model.ShippingFee.HasValue ? $" · phí {Model.ShippingFee.Value:N0} đ" : "")</span>
+                            <span class="text-muted">· mã vận đơn @Model.ShippingOrderCode</span>
+                        }
+                        @if (Model.ShippingFee.GetValueOrDefault(0m) > 0)
+                        {
+                            <span class="text-muted">· phí ship @Model.ShippingFee!.Value.ToString("N0") đ</span>
                         }
                         @if (Model.ShipToText != null)
                         {
                             <div class="text-muted small">@Model.ShipToText</div>
                         }
                     </dd>
+
+                    <dt class="col-sm-4">Giao nhận chiều trả</dt>
+                    <dd class="col-sm-8">
+                        @Model.ReturnDeliveryMethodText
+                        @if (Model.ReturnShippingOrderCode != null)
+                        {
+                            <span class="text-muted">· mã vận đơn @Model.ReturnShippingOrderCode</span>
+                        }
+                        @if (Model.ReturnShippingFee.GetValueOrDefault(0m) > 0)
+                        {
+                            <span class="text-muted">· phí trả @Model.ReturnShippingFee!.Value.ToString("N0") đ (trừ cọc)</span>
+                        }
+                        @if (Model.ReturnPickedAt.HasValue)
+                        {
+                            <div class="text-muted small">GHN đã lấy hàng trả: @Model.ReturnPickedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        }
+                        @if (Model.ReturnDeliveredAt.HasValue)
+                        {
+                            <div class="text-success small">GHN đã giao trả chủ đồ: @Model.ReturnDeliveredAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        }
+                        @if (Model.OwnerConfirmedReturnAt.HasValue)
+                        {
+                            <div class="text-success small">Chủ đồ xác nhận đã nhận lại: @Model.OwnerConfirmedReturnAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        }
+                        @if (Model.IsGhnDevMode && !string.IsNullOrWhiteSpace(Model.ReturnShippingOrderCode) &&
+                             (Model.Status == RentalStatus.Returned || Model.Status == RentalStatus.Overdue || Model.Status == RentalStatus.Rented))
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                @if (!Model.ReturnPickedAt.HasValue)
+                                {
+                                    <form asp-action="SimulateGhnReturnMilestone" asp-route-id="@Model.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="milestone" value="picked" />
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                                            Ghi nhận GHN đã lấy hàng trả (Picked)
+                                        </button>
+                                    </form>
+                                }
+                                @if (!Model.ReturnDeliveredAt.HasValue)
+                                {
+                                    <form asp-action="SimulateGhnReturnMilestone" asp-route-id="@Model.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="milestone" value="delivered" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                            Ghi nhận GHN đã giao trả (Delivered)
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </dd>
+
+                    @if (Model.PendingExtensionEndDate.HasValue)
+                    {
+                        <dt class="col-sm-4">Gia hạn chờ duyệt</dt>
+                        <dd class="col-sm-8 text-primary fw-semibold">
+                            Xin gia hạn đến @Model.PendingExtensionEndDate.Value.ToString("dd/MM/yyyy") (đã tạm giữ @Model.PendingExtensionAmount.ToString("N0") đ)
+                        </dd>
+                    }
+
+                    @if (Model.LateDays > 0 || Model.LateFee > 0)
+                    {
+                        <dt class="col-sm-4">Trả trễ hạn</dt>
+                        <dd class="col-sm-8 text-danger fw-semibold">
+                            Trễ @Model.LateDays ngày · Phí trễ @Model.LateFee.ToString("N0") đ
+                        </dd>
+                    }
+
+                    @if (Model.EarlyReturnRefund > 0)
+                    {
+                        <dt class="col-sm-4">Hoàn trả sớm</dt>
+                        <dd class="col-sm-8 text-success fw-semibold">
+                            Hoàn @Model.EarlyReturnRefund.ToString("N0") đ tiền thuê ngày chưa dùng
+                        </dd>
+                    }
+
+                    @if (Model.ExceedDepositPenalty > 0)
+                    {
+                        <dt class="col-sm-4">Nợ phạt vượt cọc</dt>
+                        <dd class="col-sm-8 text-danger fw-bold">
+                            @Model.ExceedDepositPenalty.ToString("N0") đ (đã cộng vào UnpaidPenaltyAmount của người thuê)
+                        </dd>
+                    }
 
                     @if (Model.ShiftedDays > 0 || Model.LateDeliveryRefund > 0)
                     {
@@ -119,11 +273,28 @@
 <div class="row g-4 mb-4">
     <div class="col-md-6">
         <div class="card h-100">
-            <div class="card-header"><h4 class="mb-0">Người thuê</h4></div>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">Người thuê</h4>
+                <span class="admin-badge @(Model.RenterIdentityStatus == IdentityStatus.Verified ? "admin-badge-success" : Model.RenterIdentityStatus == IdentityStatus.Pending ? "admin-badge-warning" : "admin-badge-secondary")">
+                    @Model.RenterIdentityStatusText
+                </span>
+            </div>
             <div class="card-body">
                 <div class="fw-semibold">@Model.RenterName</div>
                 <div class="text-muted">@Model.RenterEmail</div>
                 <div class="text-muted">@Model.RenterPhone</div>
+                @if (!string.IsNullOrWhiteSpace(Model.RenterCitizenIdNumber))
+                {
+                    <div class="mt-2 small">
+                        <strong>Số CCCD (Hồ sơ pháp lý):</strong> <code>@Model.RenterCitizenIdNumber</code>
+                    </div>
+                }
+                @if (Model.RenterUnpaidPenaltyAmount > 0)
+                {
+                    <div class="mt-1 small text-danger fw-semibold">
+                        Nợ bồi thường chưa thanh toán: @Model.RenterUnpaidPenaltyAmount.ToString("N0") đ
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -139,21 +310,55 @@
     </div>
 </div>
 
-@if (Model.HasDamageClaim)
+@if (Model.HasDisputeOrClaim)
 {
-    <div class="card mb-4 @(Model.Status == RentalStatus.Disputed ? "border border-danger" : "")">
-        <div class="card-header"><h4 class="mb-0">Bồi thường hư hỏng</h4></div>
-        <div class="card-body">
-            <dl class="row mb-0 rm-detail-list">
-                <dt class="col-sm-4">Chủ đồ đề nghị trừ</dt>
-                <dd class="col-sm-8 fw-bold">@Model.DamageAmount.ToString("N0") đ <small class="text-muted">/ cọc @Model.DepositAmount.ToString("N0") đ</small></dd>
+    var safeDisputeEvidence = Model.DisputeEvidenceList
+        .Select(ToImageSrc)
+        .Where(src => src != null)
+        .ToList();
+    decimal ownerFaultTotalRefund = Model.TotalPrice + Model.DepositAmount + Model.ShippingFee.GetValueOrDefault(0m);
 
-                <dt class="col-sm-4">Lý do của chủ đồ</dt>
-                <dd class="col-sm-8">@(Model.DamageNote ?? "—")</dd>
+    <div class="card mb-4 @(Model.Status == RentalStatus.Disputed ? "border border-danger" : "")">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h4 class="mb-0">Tranh chấp &amp; Bồi thường</h4>
+            <span class="admin-badge @(Model.Status == RentalStatus.Disputed ? "admin-badge-danger" : "admin-badge-warning")">
+                @Model.DisputeTypeText
+            </span>
+        </div>
+        <div class="card-body">
+            @if (Model.HasSuspectedSwap)
+            {
+                <div class="alert alert-danger py-2 mb-3">
+                    <strong>⚠ Cảnh báo từ AI:</strong> Phát hiện biên bản có dấu hiệu <strong>giao sai món / tráo hàng</strong>. Tiền đang bị khóa trong Ví tạm giữ chờ Quản trị viên xác minh ảnh bên dưới.
+                </div>
+            }
+
+            <dl class="row mb-0 rm-detail-list">
+                @if (Model.HasDamageClaim)
+                {
+                    <dt class="col-sm-4">Chủ đồ đề nghị trừ</dt>
+                    <dd class="col-sm-8 fw-bold">@Model.DamageAmount.ToString("N0") đ <small class="text-muted">/ cọc @Model.DepositAmount.ToString("N0") đ</small></dd>
+
+                    <dt class="col-sm-4">Lý do của chủ đồ</dt>
+                    <dd class="col-sm-8">@(Model.DamageNote ?? "—")</dd>
+                }
+
+                @if (Model.HiddenDefectReportedAt.HasValue)
+                {
+                    var diff = Model.ReceivedAt.HasValue ? Model.HiddenDefectReportedAt.Value - Model.ReceivedAt.Value : (TimeSpan?)null;
+                    <dt class="col-sm-4">Mốc báo lỗi ẩn</dt>
+                    <dd class="col-sm-8 text-danger fw-semibold">
+                        @Model.HiddenDefectReportedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        @if (diff.HasValue)
+                        {
+                            <small class="text-muted fw-normal"> (sau @Math.Max(1, (int)Math.Round(diff.Value.TotalMinutes)) phút kể từ lúc nhận đồ)</small>
+                        }
+                    </dd>
+                }
 
                 @if (!string.IsNullOrWhiteSpace(Model.DisputeReason))
                 {
-                    <dt class="col-sm-4">Người thuê khiếu nại</dt>
+                    <dt class="col-sm-4">Nội dung khiếu nại / lý do</dt>
                     <dd class="col-sm-8">@Model.DisputeReason</dd>
                 }
 
@@ -164,24 +369,61 @@
                 }
             </dl>
 
+            @if (safeDisputeEvidence.Count > 0)
+            {
+                <div class="mt-3">
+                    <div class="fw-semibold small text-muted mb-2">Ảnh bằng chứng đính kèm (@safeDisputeEvidence.Count)</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var url in safeDisputeEvidence)
+                        {
+                            <a href="@url" target="_blank" rel="noopener noreferrer">
+                                <img src="@url" alt="Ảnh bằng chứng tranh chấp" class="admin-product-thumb" />
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+
             @if (Model.Status == RentalStatus.Disputed)
             {
                 <hr />
-                <p class="text-muted mb-3">Xem ảnh hai biên bản và nhận xét của AI bên dưới, rồi chốt số tiền trừ cọc. Phần cọc còn lại hoàn cho người thuê, chủ đồ nhận tiền thuê (trừ phí 5%) cộng tiền bồi thường.</p>
-                <form asp-action="ResolveDispute" asp-route-id="@Model.Id" method="post" class="row g-3">
-                    @Html.AntiForgeryToken()
-                    <div class="col-md-4">
-                        <label class="form-label" for="damageAmount">Số tiền trừ cọc (đ)</label>
-                        <input type="number" class="form-control" id="damageAmount" name="damageAmount" min="0" max="@Model.DepositAmount.ToString("0")" step="1000" value="@Model.DamageAmount.ToString("0")" required />
+                <div class="row g-4">
+                    <div class="col-lg-7">
+                        <h6 class="fw-bold mb-2">Phương án 1: Chốt hoàn tất &amp; chia tiền cọc (Hỗ trợ vượt cọc)</h6>
+                        <p class="text-muted small mb-3">
+                            Xem ảnh biên bản và nhận xét AI bên dưới, rồi chốt mức thiệt hại thực tế (0 đ = hoàn đủ cọc).
+                            Nếu nhập <strong>lớn hơn tiền cọc (@Model.DepositAmount.ToString("N0") đ)</strong>, hệ thống chuyển tối đa tiền cọc cho chủ đồ và tự động ghi phần chênh lệch vào <strong>nợ bồi thường (UnpaidPenaltyAmount)</strong> khóa tài khoản người thuê cho tới khi nạp ví trả đủ.
+                        </p>
+                        <form asp-action="ResolveDispute" asp-route-id="@Model.Id" method="post" class="row g-3">
+                            @Html.AntiForgeryToken()
+                            <div class="col-md-5">
+                                <label class="form-label" for="damageAmount">Mức thiệt hại thực tế (đ)</label>
+                                <input type="number" class="form-control" id="damageAmount" name="damageAmount" min="0" max="500000000" step="1000" value="@Model.DamageAmount.ToString("0")" required />
+                                <div class="form-text">Tiền cọc hiện giữ: @Model.DepositAmount.ToString("N0") đ</div>
+                            </div>
+                            <div class="col-md-7">
+                                <label class="form-label" for="note">Kết luận gửi hai bên</label>
+                                <textarea class="form-control" id="note" name="note" rows="2" maxlength="1000" required></textarea>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary">Chốt kết quả và chia tiền</button>
+                            </div>
+                        </form>
                     </div>
-                    <div class="col-md-8">
-                        <label class="form-label" for="note">Kết luận gửi hai bên</label>
-                        <textarea class="form-control" id="note" name="note" rows="2" maxlength="1000" required></textarea>
+                    <div class="col-lg-5 border-start">
+                        <h6 class="fw-bold text-danger mb-2">Phương án 2: Lỗi chủ đồ — Hoàn 100% cho người thuê</h6>
+                        <p class="text-muted small mb-3">Dùng khi xác minh chủ đồ giao sai món, đồ hư hỏng sẵn hoặc có lỗi ẩn từ trước. Hệ thống sẽ hủy đơn và hoàn toàn bộ <strong>@ownerFaultTotalRefund.ToString("N0") đ</strong> (tiền thuê + cọc@(Model.ShippingFee.GetValueOrDefault(0m) > 0 ? " + phí ship" : "")) về ví người thuê.</p>
+                        <form asp-action="RefundRenterOwnerFault" asp-route-id="@Model.Id" method="post"
+                              onsubmit="return confirm('Xác nhận lỗi chủ đồ, hủy đơn #@Model.Id và hoàn 100% (@ownerFaultTotalRefund.ToString("N0") đ) về ví người thuê?')">
+                            @Html.AntiForgeryToken()
+                            <div class="mb-3">
+                                <label class="form-label" for="ownerFaultNote">Kết luận xác minh lỗi chủ đồ</label>
+                                <textarea class="form-control" id="ownerFaultNote" name="note" rows="2" maxlength="1000" required placeholder="Ví dụ: Ảnh mở hộp xác nhận giao sai mẫu, hoàn 100% tiền cho người thuê."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-danger">Hoàn 100% cho người thuê</button>
+                        </form>
                     </div>
-                    <div class="col-12">
-                        <button type="submit" class="btn btn-primary">Chốt kết quả và chia tiền</button>
-                    </div>
-                </form>
+                </div>
             }
         </div>
     </div>
@@ -238,10 +480,16 @@
                     .ToList();
 
                 <div class="col-md-6">
-                    <div class="rm-report">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="rm-report @(report.SuspectedSwap ? "border border-danger" : "")">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                             <strong>@report.ReportTypeText</strong>
-                            <span class="admin-badge admin-badge-info">@report.ConditionText</span>
+                            <div class="d-flex gap-1 align-items-center">
+                                @if (report.SuspectedSwap)
+                                {
+                                    <span class="admin-badge admin-badge-danger">⚠ Nghi tráo / sai đồ</span>
+                                }
+                                <span class="admin-badge admin-badge-info">@report.ConditionText</span>
+                            </div>
                         </div>
                         <p class="mb-2">@(string.IsNullOrWhiteSpace(report.Description) ? "Không có mô tả." : report.Description)</p>
                         <small class="text-muted">@report.CreatedByName · @report.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>

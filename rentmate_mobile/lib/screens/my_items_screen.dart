@@ -95,13 +95,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(pagePadding, 10, pagePadding, 24),
                     children: [
-                      // Nút cam đồng bộ toàn app
-                      FilledButton.icon(
-                        onPressed: () => _openForm(),
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(tr('Đăng đồ')),
-                      ),
-                      const SizedBox(height: 12),
                       if (rejected > 0) ...[
                         NoticeBox(
                           tr('{0} món bị từ chối. Xem lý do bên dưới, sửa lại rồi lưu để được duyệt lại.', [rejected]),

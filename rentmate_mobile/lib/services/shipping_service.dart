@@ -31,6 +31,12 @@ class ShippingTracking {
   final num? shippingFee;
   final DateTime? expectedDeliveryAt;
   final String? shipToText;
+  final String returnDeliveryMethod; // "Meetup" | "Ghn"
+  final String? returnOrderCode;
+  final String? returnStatusText;
+  final num? returnShippingFee;
+  final DateTime? returnPickedAt;
+  final DateTime? returnDeliveredAt;
   final String? warning;
   final List<ShippingStep> steps;
 
@@ -41,6 +47,12 @@ class ShippingTracking {
       shippingFee = j['shippingFee'] as num?,
       expectedDeliveryAt = j['expectedDeliveryAt'] == null ? null : DateTime.parse(j['expectedDeliveryAt'] as String),
       shipToText = j['shipToText'] as String?,
+      returnDeliveryMethod = (j['returnDeliveryMethod'] ?? j['deliveryMethod'] ?? 'Meetup') as String,
+      returnOrderCode = j['returnOrderCode'] as String?,
+      returnStatusText = j['returnStatusText'] as String?,
+      returnShippingFee = j['returnShippingFee'] as num?,
+      returnPickedAt = j['returnPickedAt'] == null ? null : DateTime.parse(j['returnPickedAt'] as String),
+      returnDeliveredAt = j['returnDeliveredAt'] == null ? null : DateTime.parse(j['returnDeliveredAt'] as String),
       warning = j['warning'] as String?,
       steps = ((j['steps'] ?? []) as List).map((e) => ShippingStep.fromJson(e as Map<String, dynamic>)).toList();
 }
@@ -79,12 +91,45 @@ class ShippingService {
     return ShippingTracking.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  /// Ước tính phí vận chuyển GHN chiều đi trước khi đặt đơn.
+  Future<num> estimateFee(String districtId, String wardCode, {int weightGram = 1000}) async {
+    final res = await http.get(
+      Uri.parse('$apiBaseUrl/api/shipping/estimate-fee?districtId=$districtId&wardCode=$wardCode&weightGram=$weightGram'),
+      headers: await AuthService().authHeaders(),
+    );
+    checkResponse(res);
+    return ((jsonDecode(res.body) as Map<String, dynamic>)['fee'] ?? 0) as num;
+  }
+
   /// Chủ đồ gửi hàng: Api tạo vận đơn GHN.
   Future<void> createShipment(int rentalId, int weightGram) async {
     final res = await http.post(
       Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/shipment'),
       headers: await AuthService().authHeaders(),
       body: jsonEncode({'weightGram': weightGram}),
+    );
+    checkResponse(res);
+  }
+
+  /// Chuyển chiều trả của đơn Meetup sang GHN nếu người thuê bận.
+  Future<void> switchReturnToGhn(int rentalId) async {
+    final res = await http.put(
+      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/switch-return-ghn'),
+      headers: await AuthService().authHeaders(),
+    );
+    checkResponse(res);
+  }
+
+  /// Người thuê tạo vận đơn GHN chiều trả về (sau khi lập biên bản RenterReturned).
+  Future<void> createReturnShipment(int rentalId, int weightGram, {bool switchToGhn = false, String? fromAddress}) async {
+    final res = await http.post(
+      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/return-shipment'),
+      headers: await AuthService().authHeaders(),
+      body: jsonEncode({
+        'weightGram': weightGram,
+        'switchToGhn': switchToGhn,
+        if (fromAddress != null && fromAddress.trim().isNotEmpty) 'fromAddress': fromAddress.trim(),
+      }),
     );
     checkResponse(res);
   }

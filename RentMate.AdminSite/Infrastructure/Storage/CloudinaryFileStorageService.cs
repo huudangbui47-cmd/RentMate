@@ -71,7 +71,9 @@ namespace RentMate.AdminSite.Infrastructure.Storage
             {
                 File = new FileDescription(file.FileName, stream),
                 Folder = cloudFolder,
-                PublicId = Guid.NewGuid().ToString("N")
+                PublicId = Guid.NewGuid().ToString("N"),
+                Format = "webp",
+                Transformation = new Transformation().Width(1400).Crop("limit").Quality("auto")
             });
 
             if (result.Error != null || result.SecureUrl == null)

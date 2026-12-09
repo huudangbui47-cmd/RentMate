@@ -25,6 +25,10 @@ namespace RentMate.Service.Services
 
         public bool IsEnabled => !string.IsNullOrWhiteSpace(_settings.Token) && _settings.ShopId > 0;
 
+        public bool IsDevEnvironment =>
+            !string.IsNullOrWhiteSpace(_settings.BaseUrl) &&
+            _settings.BaseUrl.Contains("dev-online-gateway.ghn.vn", StringComparison.OrdinalIgnoreCase);
+
         public async Task<List<AddressOptionDto>> GetProvincesAsync() =>
             ToOptions(await SendAsync(HttpMethod.Get, "/master-data/province", null, false), "ProvinceID", "ProvinceName");
 
@@ -33,6 +37,44 @@ namespace RentMate.Service.Services
 
         public async Task<List<AddressOptionDto>> GetWardsAsync(int districtId) =>
             ToOptions(await SendAsync(HttpMethod.Post, "/master-data/ward", new { district_id = districtId }, false), "WardCode", "WardName");
+
+        public async Task<decimal> EstimateFeeAsync(int toDistrictId, string toWardCode, int weightGram = 1000)
+        {
+            if (!IsEnabled)
+                return 0m;
+
+            const decimal fallbackFee = 30_000m;
+
+            try
+            {
+                var body = new Dictionary<string, object?>
+                {
+                    ["service_type_id"] = 2,
+                    ["to_district_id"] = toDistrictId,
+                    ["to_ward_code"] = toWardCode,
+                    ["weight"] = Math.Clamp(weightGram, 100, 30000),
+                    ["length"] = 20,
+                    ["width"] = 20,
+                    ["height"] = 20
+                };
+
+                var data = await SendAsync(HttpMethod.Post, "/v2/shipping-order/fee", body, true);
+
+                if (data.TryGetProperty("total", out var total) && total.ValueKind == JsonValueKind.Number)
+                {
+                    var fee = total.GetDecimal();
+                    return fee > 0 ? Math.Ceiling(fee / 1000m) * 1000m : fallbackFee;
+                }
+
+                return fallbackFee;
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning("Không ước tính được phí GHN tới quận {DistrictId}/{WardCode}, dùng phí tạm tính mặc định: {Message}",
+                    toDistrictId, toWardCode, ex.Message);
+                return fallbackFee;
+            }
+        }
 
         public async Task<ShipmentResult> CreateOrderAsync(ShipmentRequest r)
         {
@@ -59,6 +101,12 @@ namespace RentMate.Service.Services
                     new Dictionary<string, object> { ["name"] = r.Content, ["quantity"] = 1, ["weight"] = r.WeightGram }
                 }
             };
+
+            if (!string.IsNullOrWhiteSpace(r.FromName)) body["from_name"] = r.FromName;
+            if (!string.IsNullOrWhiteSpace(r.FromPhone)) body["from_phone"] = r.FromPhone;
+            if (!string.IsNullOrWhiteSpace(r.FromAddress)) body["from_address"] = r.FromAddress;
+            if (r.FromDistrictId is > 0) body["from_district_id"] = r.FromDistrictId.Value;
+            if (!string.IsNullOrWhiteSpace(r.FromWardCode)) body["from_ward_code"] = r.FromWardCode;
 
             var data = await SendAsync(HttpMethod.Post, "/v2/shipping-order/create", body, true);
 

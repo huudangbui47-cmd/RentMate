@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using RentMate.Api.Infrastructure.Background;
 using RentMate.Api.Infrastructure.Storage;
 using RentMate.Api.Security;
 using RentMate.Core.Interfaces.Persistence;
@@ -80,6 +81,7 @@ builder.Services.AddScoped<IConditionReportService, ConditionReportService>();
 builder.Services.AddScoped<IConditionAiService, ConditionAiService>();
 builder.Services.AddScoped<IVnPayService, VnPayService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddHostedService<RentalMaintenanceHostedService>();
 
 // Có mục "Cloudinary" trong appsettings thì ảnh (đồ, avatar, biên bản) lưu lên Cloudinary;
 // không có thì lưu ổ cứng wwwroot/uploads như cũ (máy chưa cấu hình Cloudinary vẫn chạy được)

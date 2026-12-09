@@ -64,6 +64,37 @@
       "name": "1. Đăng ký / đăng nhập",
       "item": [
         {
+          "name": "Gửi mã OTP đăng ký",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/Auth/send-register-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Auth",
+                "send-register-code"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Chủ Đồ Thử\",\n  \"email\": \"{{ownerEmail}}\",\n  \"phoneNumber\": \"0900000001\"\n}"
+            },
+            "description": "Gửi mã OTP 6 số tới email thật trước khi gọi API đăng ký."
+          }
+        },
+        {
           "name": "Đăng ký chủ đồ",
           "request": {
             "method": "POST",
@@ -89,9 +120,9 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Chủ Đồ Thử\",\n  \"email\": \"{{ownerEmail}}\",\n  \"phoneNumber\": \"0900000001\",\n  \"password\": \"{{ownerPassword}}\"\n}"
+              "raw": "{\n  \"fullName\": \"Chủ Đồ Thử\",\n  \"email\": \"{{ownerEmail}}\",\n  \"phoneNumber\": \"0900000001\",\n  \"password\": \"{{ownerPassword}}\",\n  \"code\": \"123456\"\n}"
             },
-            "description": "Chỉ chạy nếu chưa có tài khoản. Đổi số điện thoại nếu bị báo trùng."
+            "description": "Gọi API Gửi mã OTP đăng ký trước rồi điền mã 6 số nhận từ email vào trường code."
           }
         },
         {
@@ -120,7 +151,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Người Thuê Thử\",\n  \"email\": \"{{renterEmail}}\",\n  \"phoneNumber\": \"0900000002\",\n  \"password\": \"{{renterPassword}}\"\n}"
+              "raw": "{\n  \"fullName\": \"Người Thuê Thử\",\n  \"email\": \"{{renterEmail}}\",\n  \"phoneNumber\": \"0900000002\",\n  \"password\": \"{{renterPassword}}\",\n  \"code\": \"123456\"\n}"
             }
           }
         },
@@ -885,6 +916,35 @@
               "mode": "raw",
               "raw": "{\n  \"amount\": 50000\n}"
             }
+          }
+        },
+        {
+          "name": "Thanh toán nợ bồi thường vượt cọc",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Wallet/pay-penalty",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Wallet",
+                "pay-penalty"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Tất toán toàn bộ khoản nợ bồi thường vượt cọc (UnpaidPenaltyAmount) từ số dư khả dụng trong ví."
           }
         },
         {
@@ -1816,6 +1876,484 @@
               }
             }
           }
+        },
+        {
+          "name": "Người thuê: biên bản đóng gói gửi trả (GHN)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/rentals/{{rentalId}}/condition-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rentals",
+                "{{rentalId}}",
+                "condition-reports"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "reportType",
+                  "value": "4",
+                  "type": "text"
+                },
+                {
+                  "key": "condition",
+                  "value": "3",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Đã đóng gói đầy đủ phụ kiện trước khi gửi trả GHN",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Bắt buộc cho đơn GHN trước khi gọi PUT /return (reportType = 4 = RenterReturned)."
+          }
+        },
+        {
+          "name": "Người thuê: từ chối nhận hàng (Giao sai / Hư hỏng sẵn → Disputed)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/reject-delivery",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "reject-delivery"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "reason",
+                  "value": "Mở hộp thấy sai model đăng thuê và bị nứt màn hình sẵn",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Dùng ở trạng thái WaitingForPickup. Chuyển đơn sang Disputed để Admin xác minh & hoàn 100% tiền thuê + cọc + phí ship."
+          }
+        },
+        {
+          "name": "Người thuê: báo lỗi ẩn trong khung giờ vàng",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/report-hidden-defect",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "report-hidden-defect"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "reason",
+                  "value": "Dùng thử 30 phút máy tự sập nguồn do chai pin, không giữ được nguồn",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Dùng ở trạng thái Rented trong khung giờ vàng (InspectionWindowHours giờ đầu kể từ ReceivedAt). Bắt buộc ít nhất 1 ảnh files."
+          }
+        },
+        {
+          "name": "Người thuê: chuyển chiều trả sang GHN (đơn Meetup)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/switch-return-ghn",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "switch-return-ghn"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cho phép đơn Meetup chuyển chiều trả về sang GHN khi người thuê bận."
+          }
+        },
+        {
+          "name": "Người thuê: tạo vận đơn GHN chiều trả về",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/return-shipment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "return-shipment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weightGram\": 1000,\n  \"switchToGhn\": false\n}"
+            },
+            "description": "Yêu cầu đã lập biên bản RenterReturned (reportType=4). Phí trả GHN sẽ khấu trừ vào cọc lúc tất toán."
+          }
+        },
+        {
+          "name": "Chủ đồ: xác nhận đã nhận lại đồ",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/confirm-return-received",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "confirm-return-received"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenOwner}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Chủ đồ xác nhận đã cầm lại hàng trên tay (chống bấm Đã trả đồ khống)."
+          }
+        },
+        {
+          "name": "Chủ đồ: báo chưa nhận được đồ (khóa cọc Disputed)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/report-not-returned",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "report-not-returned"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenOwner}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Người thuê bấm Đã trả đồ nhưng chưa bàn giao lại món đồ\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Người thuê: xin gia hạn thuê",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/extend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "extend"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newEndDate\": \"2026-12-20\"\n}"
+            },
+            "description": "Tạm trừ tiền gia hạn vào Ví tạm giữ chờ chủ đồ duyệt."
+          }
+        },
+        {
+          "name": "Chủ đồ: đồng ý gia hạn thuê",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/extend/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "extend",
+                "approve"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenOwner}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Từ chối / hủy yêu cầu gia hạn (hoàn 100%)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/extend/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "extend",
+                "reject"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenOwner}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Người thuê: hủy do chủ đồ chậm giao (>24h)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/cancel-owner-delayed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "cancel-owner-delayed"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Chat đơn thuê: xem lịch sử tin nhắn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "messages"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Chat đơn thuê: gửi tin nhắn (tự che SĐT trước khi thanh toán)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/Rentals/{{rentalId}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Rentals",
+                "{{rentalId}}",
+                "messages"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Chào bạn, hẹn nhận đồ lúc 9h sáng mai nhé!\"\n}"
+            },
+            "description": "Chỉ chủ đồ và người thuê của đơn mới gửi được. Khi đơn đang Pending/Approved, chuỗi số điện thoại trong tin nhắn tự động bị che thành [SĐT ẩn trước khi thanh toán]."
+          }
         }
       ]
     },
@@ -1924,6 +2462,55 @@
               ]
             },
             "description": "Tab Body → chọn ảnh cho key file."
+          }
+        },
+        {
+          "name": "Gửi hồ sơ xác thực CCCD (eKYC)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/Account/identity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "Account",
+                "identity"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "citizenIdNumber",
+                  "value": "079200012345",
+                  "type": "text"
+                },
+                {
+                  "key": "frontFile",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "backFile",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Gửi số CCCD 12 số cùng ảnh mặt trước (frontFile) và mặt sau (backFile) để quản trị viên duyệt."
           }
         },
         {
@@ -2221,6 +2808,48 @@
                 {
                   "key": "districtId",
                   "value": "1442"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRenter}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ước tính phí ship GHN chiều đi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/shipping/estimate-fee?districtId=1442&wardCode=20101&weightGram=1000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "shipping",
+                "estimate-fee"
+              ],
+              "query": [
+                {
+                  "key": "districtId",
+                  "value": "1442"
+                },
+                {
+                  "key": "wardCode",
+                  "value": "20101"
+                },
+                {
+                  "key": "weightGram",
+                  "value": "1000"
                 }
               ]
             },

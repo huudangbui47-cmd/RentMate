@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -5,6 +6,7 @@ import '../services/auth_service.dart';
 import '../services/banner_service.dart';
 import '../services/catalog.dart';
 import '../services/item_service.dart';
+import '../services/rental_service.dart';
 import '../theme.dart';
 import '../widgets/kit.dart';
 import '../widgets/ubi.dart';
@@ -13,8 +15,13 @@ import 'explore_screen.dart';
 import 'guest_screen.dart';
 import 'item_detail_screen.dart';
 import 'main_shell.dart';
+import 'my_rentals_screen.dart';
 import 'notifications_screen.dart';
 
+/// Trang chủ chuẩn Selmate:
+/// Header khu vực + Yêu thích & Chuông → Tiêu đề 2 dòng + Search viên thuốc & Lọc →
+/// Thẻ Đơn đang thuê (nếu có) → Khám phá danh mục (tab gạch chân + chip lọc nhanh) →
+/// Nổi bật hôm nay (lưới 2 cột ảnh tràn khung) → Xu hướng trên RentMate (thẻ pill danh mục tròn 60x60) → Blog.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -25,12 +32,15 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _catalog = Catalog();
   String? _userId;
+  Rental? _activeRental;
   bool _loading = true;
   String? _error;
-  int _newIndex = 0;
+
+  int? _selectedParentId; // null = Tất cả
+  String _selectedSort = 'popular'; // popular | newest | priceAsc | forYou
 
   static const _homeLimit = 12;
-  static const _categoryLimit = 4;
+  static const _activeStatuses = {'Pending', 'Approved', 'WaitingForPickup', 'Rented'};
 
   @override
   void initState() {
@@ -39,17 +49,58 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (_catalog.items.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       _userId = await AuthService().getUserId();
-      await Future.wait([_catalog.load(userId: _userId), BannerCenter.load()]);
+      final futures = <Future<dynamic>>[
+        _catalog.load(userId: _userId),
+        BannerCenter.load(),
+        if (_userId != null)
+          RentalService().getMyRentals().catchError((_) => const <Rental>[])
+        else
+          Future.value(const <Rental>[]),
+      ];
+      final results = await Future.wait(futures);
+      final rentals = results[2] as List<Rental>;
+      final active = rentals.where((r) => _activeStatuses.contains(r.status)).firstOrNull;
+      if (mounted) {
+        setState(() {
+          _activeRental = active;
+          if (_selectedParentId != null && !_catalog.parents.any((c) => c.id == _selectedParentId)) {
+            _selectedParentId = null;
+          }
+        });
+        _precacheTopImages();
+      }
     } catch (e) {
-      if (mounted) setState(() => _error = errorText(e));
+      if (mounted) {
+        setState(() {
+          _error = errorText(e);
+        });
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  /// Nạp sẵn ảnh danh mục cha và banner Our Blog vào bộ nhớ đệm (disk + RAM).
+  void _precacheTopImages() {
+    for (final u in BannerCenter.blogBanners.value.take(1)) {
+      precacheImage(CachedNetworkImageProvider(u, maxWidth: 900), context).catchError((_) {});
+    }
+    for (final c in _catalog.parents.take(6)) {
+      if (c.imageUrl != null) {
+        precacheImage(CachedNetworkImageProvider(c.imageUrl!, maxWidth: 360), context).catchError((_) {});
+      }
     }
   }
 
@@ -61,9 +112,26 @@ class _HomeScreenState extends State<HomeScreen> {
     context,
   ).push(MaterialPageRoute(builder: (_) => ExploreScreen(initial: filter, standalone: true))).then((_) => _load());
 
+  void _openActiveRental(Rental r) => Navigator.of(
+    context,
+  ).push(
+    MaterialPageRoute(
+      builder: (_) => RentalDetailScreen(rental: r, isOwner: r.ownerId == _userId),
+    ),
+  ).then((_) => _load());
+
   Future<void> _pickProvince() async {
     final changed = await pickProvince(context, _catalog);
-    if (changed && mounted) setState(() {});
+    if (changed && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _resetToAllProvinces() async {
+    await _catalog.setProvince(null);
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _openNotifications() {
@@ -74,68 +142,325 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
   }
 
+  int _countForParent(Category parent) => _catalog.apply(ItemFilter(parentId: parent.id)).length;
+
+  String? _thumbForParent(Category parent) {
+    if (parent.imageUrl != null) return parent.imageUrl;
+    final items = _catalog.apply(ItemFilter(parentId: parent.id));
+    return items.where((i) => i.imageUrl != null).firstOrNull?.imageUrl;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final screenH = media.size.height;
-    final topPad = media.padding.top;
-    final headerBottom = topPad + 58;
-
-    final sort = _catalog.hasPersonalScore ? 'forYou' : 'popular';
-    final items = _catalog.apply(ItemFilter(sort: sort));
-    final newest = _catalog.apply(ItemFilter(sort: 'newest'));
+    final effectiveSort = _selectedSort == 'forYou' && !_catalog.hasPersonalScore ? 'popular' : _selectedSort;
+    final filteredItems = _catalog.apply(ItemFilter(parentId: _selectedParentId, sort: effectiveSort));
 
     return Scaffold(
-      backgroundColor: AppColors.heroTop,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Hộp trắng Danh mục & sản phẩm nằm ngay dưới thanh vị trí
-          Positioned(
-            top: headerBottom,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: _load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.only(top: 12, bottom: navPillSpace(context) + 12),
-                children: [
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    constraints: BoxConstraints(minHeight: (screenH - headerBottom - 36).clamp(320.0, screenH)),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 18, offset: Offset(0, 2))],
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.only(top: 10, bottom: navPillSpace(context) + 18),
+            children: [
+              // 1. Header đỉnh trang: khu vực nhận đồ + 2 nút tròn 40x40 (Yêu thích & Thông báo)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                child: UbiLocationHeader(
+                  place: _catalog.province ?? tr('Toàn quốc'),
+                  onPlaceTap: _catalog.provinces.isEmpty ? null : _pickProvince,
+                  actions: [
+                    UbiIconButton(
+                      icon: Icons.favorite_border_rounded,
+                      tooltip: tr('Yêu thích'),
+                      onTap: () => openShellTab?.call(MainShell.favoritesTab),
                     ),
-                    padding: const EdgeInsets.fromLTRB(0, 16, 0, 20),
-                    child: _sheetBody(items, newest, sort),
-                  ),
+                    if (_userId != null)
+                      UbiBell(onTap: _openNotifications)
+                    else
+                      UbiIconButton(
+                        icon: Icons.notifications_none_rounded,
+                        tooltip: tr('Thông báo'),
+                        onTap: _openNotifications,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 2. Tiêu đề 2 dòng thanh thoát (w500, 24px) + Thanh Search viên thuốc & Nút tròn Bộ lọc 48x48
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                child: Text(
+                  tr('Thuê đồ gần bạn,\ndùng thật an tâm.'),
+                  style: kHead(24, weight: FontWeight.w500, lh: 31),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                child: _searchPillBar(),
+              ),
+
+              // 3. Thẻ "Đơn đang thuê" (Active Deal - chỉ hiện khi đã đăng nhập & có đơn đang chạy)
+              if (_activeRental != null) ...[
+                const SizedBox(height: 18),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                  child: _activeDealCard(_activeRental!),
+                ),
+              ],
+
+              const SizedBox(height: 22),
+
+              if (_loading && _catalog.items.isEmpty)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 64), child: LoadingView())
+              else if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                  child: ErrorView(message: _error!, onRetry: _load),
+                )
+              else ...[
+                // 4. Khám phá danh mục (không có "Xem tất cả" ở góc phải) + tab gạch chân + chip lọc nhanh
+                if (_catalog.parents.isNotEmpty) ...[
+                  UbiSectionTitle(tr('Khám phá danh mục'), size: 17),
+                  const SizedBox(height: 10),
+                  _categoryUnderlineTabs(),
+                  const SizedBox(height: 12),
                 ],
+                _quickSortChips(),
+                const SizedBox(height: 22),
+
+                // 5. Nổi bật hôm nay (lưới 2 cột thẻ Selmate ảnh tràn khung 100%)
+                UbiSectionTitle(
+                  _selectedParentId == null ? tr('Nổi bật hôm nay') : _selectedParentTitle(),
+                  size: 18,
+                  action: tr('Xem tất cả'),
+                  onAction: () => _openExplore(ItemFilter(parentId: _selectedParentId, sort: effectiveSort)),
+                ),
+                const SizedBox(height: 12),
+                if (filteredItems.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          EmptyView(
+                            icon: Icons.search_off_rounded,
+                            title: tr('Chưa có đồ ở khu vực này'),
+                            subtitle: tr('Thử chọn khu vực khác hoặc xem toàn quốc.'),
+                          ),
+                          if (_catalog.province != null) ...[
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: _resetToAllProvinces,
+                              child: Text(tr('Xem toàn quốc')),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  UbiProductGrid(items: filteredItems.take(_homeLimit).toList(), onTap: _openItem),
+
+                // 6. Xu hướng trên RentMate (đặt PHÍA DƯỚI lưới sản phẩm, thẻ pill ngang 60x60 BoxFit.cover)
+                if (_catalog.parents.isNotEmpty) ...[
+                  const SizedBox(height: 26),
+                  UbiSectionTitle(
+                    tr('Xu hướng trên RentMate'),
+                    size: 18,
+                    action: tr('Xem tất cả'),
+                    onAction: () => openShellTab?.call(MainShell.catalogTab),
+                  ),
+                  const SizedBox(height: 12),
+                  _trendingCategoriesRow(),
+                ],
+
+                // 7. Blog của chúng tôi (gọn ở cuối trang, bo góc 20px, ảnh tràn khung)
+                const SizedBox(height: 26),
+                _ourBlogSection(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _selectedParentTitle() {
+    final parent = _catalog.parents.where((c) => c.id == _selectedParentId).firstOrNull;
+    return parent == null ? tr('Nổi bật hôm nay') : tr(parent.name);
+  }
+
+  /// Thanh Search viên thuốc trắng + Nút tròn Bộ lọc 48x48.
+  Widget _searchPillBar() {
+    return Row(
+      children: [
+        Expanded(
+          child: Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(28),
+              onTap: () => _openExplore(ItemFilter()),
+              child: SizedBox(
+                height: 48,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search_rounded, size: 20, color: AppColors.muted),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr('Tìm máy ảnh, laptop, lều trại...'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: kText(14, FontWeight.w400, color: AppColors.hint),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-          // Thanh vị trí + nút chuông tròn ở đỉnh trang
-          Positioned(
-            top: topPad + 8,
-            left: pagePadding,
-            right: pagePadding,
-            child: UbiLocationHeader(
-              place: _catalog.province ?? tr('Toàn quốc'),
-              onPlaceTap: _catalog.provinces.isEmpty ? null : _pickProvince,
-              actions: [
-                if (_userId != null)
-                  UbiBell(onTap: _openNotifications)
-                else
-                  UbiIconButton(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: tr('Thông báo'),
-                    onTap: _openNotifications,
+        ),
+        const SizedBox(width: 10),
+        Material(
+          color: Colors.white,
+          shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _openExplore(ItemFilter()),
+            child: const SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(Icons.tune_rounded, size: 20, color: AppColors.ink),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Thẻ "Đơn đang thuê" (Active Deal) với thanh tiến trình 4 vạch xanh lá mạ #8AC926.
+  Widget _activeDealCard(Rental r) {
+    final step = switch (r.status) {
+      'Pending' => 1,
+      'Approved' => 2,
+      'WaitingForPickup' => 3,
+      'Rented' => 4,
+      _ => 1,
+    };
+    final labels = [tr('Đặt thuê'), tr('Đã duyệt'), tr('Giao nhận'), tr('Đang thuê')];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(tr('Đơn đang thuê'), style: kHead(14.5, weight: FontWeight.w600)),
+              ),
+              StatusBadge(rentalStatusLabels[r.status] ?? r.status, statusColor(r.status)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              ItemThumb(
+                categoryName: r.categoryName,
+                imageUrl: r.itemImageUrl,
+                size: 48,
+                height: 48,
+                radius: 12,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.itemName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: kHead(14, weight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${fmtDate(r.startDate)} – ${fmtDate(r.endDate)}',
+                      style: kText(12, FontWeight.w400, color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: i < step ? AppColors.accent : AppColors.border,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: kText(
+                          10.5,
+                          i < step ? FontWeight.w600 : FontWeight.w400,
+                          color: i < step ? AppColors.ink : AppColors.muted,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
               ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 42,
+            child: FilledButton(
+              onPressed: () => _openActiveRental(r),
+              child: Text(tr('Xem đơn thuê')),
             ),
           ),
         ],
@@ -143,86 +468,197 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _sheetBody(List<Item> items, List<Item> newest, String sort) {
-    if (_loading && _catalog.items.isEmpty) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 64), child: LoadingView());
-    }
-    if (_error != null) {
-      return ErrorView(message: _error!, onRetry: _load);
-    }
-    const innerPad = EdgeInsets.symmetric(horizontal: 12);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        UbiSectionTitle(
-          tr('Danh mục sản phẩm'),
-          size: 19,
-          padding: innerPad,
-          action: tr('Xem tất cả'),
-          onAction: () => openShellTab?.call(MainShell.catalogTab),
-        ),
-        const SizedBox(height: 14),
-        CategoryGrid(
-          catalog: _catalog,
-          limit: _categoryLimit,
-          stacked: true,
-          padding: innerPad,
-          onTap: (c) => openCategoryScreen(context, _catalog, c).then((_) => _load()),
-        ),
-        if (newest.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          _newArrivalsSection(newest, innerPad),
-        ],
-        const SizedBox(height: 24),
-        _ourBlogSection(innerPad),
-        const SizedBox(height: 24),
-        UbiSectionTitle(
-          _catalog.hasPersonalScore ? tr('Gợi ý dành cho bạn') : tr('Phổ biến'),
-          size: 19,
-          padding: innerPad,
-          action: tr('Xem tất cả'),
-          onAction: () => _openExplore(ItemFilter(sort: sort)),
-        ),
-        const SizedBox(height: 14),
-        if (items.isEmpty)
-          EmptyView(
-            icon: Icons.search_off_rounded,
-            title: tr('Chưa có đồ ở khu vực này'),
-            subtitle: tr('Thử chọn khu vực khác hoặc xem toàn quốc.'),
-          )
-        else
-          UbiProductGrid(items: items.take(_homeLimit).toList(), padding: innerPad, onTap: _openItem),
-      ],
+  /// Hàng tab chữ ngang có gạch chân xanh #2D6A4F ở tab đang chọn.
+  Widget _categoryUnderlineTabs() {
+    final tabs = <(int?, String)>[
+      (null, tr('Tất cả')),
+      for (final c in _catalog.parents) (c.id, tr(c.name)),
+    ];
+    return Container(
+      height: 38,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+        itemCount: tabs.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 20),
+        itemBuilder: (_, i) {
+          final (id, label) = tabs[i];
+          final active = _selectedParentId == id;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              setState(() {
+                _selectedParentId = id;
+              });
+            },
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  label,
+                  style: kText(
+                    14,
+                    active ? FontWeight.w600 : FontWeight.w400,
+                    color: active ? AppColors.link : AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  height: 2.5,
+                  width: active ? 28 : 0,
+                  decoration: BoxDecoration(
+                    color: AppColors.link,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
-  /// Mục "Our Blog" chuẩn ảnh mẫu Behance: banner động do quản trị viên thay ảnh trong AdminSite → Banner trang chủ.
-  Widget _ourBlogSection(EdgeInsets innerPad) {
+  /// Hàng pill lọc nhanh: Phổ biến, Mới nhất, Giá thấp → cao, Gợi ý.
+  Widget _quickSortChips() {
+    final options = <(String, String)>[
+      ('popular', tr('Phổ biến')),
+      ('newest', tr('Mới nhất')),
+      ('priceAsc', tr('Giá thấp → cao')),
+      ('forYou', tr('Gợi ý')),
+    ];
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+        itemCount: options.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final (key, label) = options[i];
+          return UbiChip(
+            label: label,
+            selected: _selectedSort == key,
+            onTap: () {
+              setState(() {
+                _selectedSort = key;
+              });
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  /// Xu hướng trên RentMate: thẻ pill ngang lớn (borderRadius 44), ảnh tròn 60x60 BoxFit.cover tràn kín khung.
+  Widget _trendingCategoriesRow() {
+    final parents = _catalog.parents;
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: pagePadding),
+        itemCount: parents.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final c = parents[i];
+          final thumb = _thumbForParent(c);
+          final count = _countForParent(c);
+          return Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(44),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => openCategoryScreen(context, _catalog, c).then((_) => _load()),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipOval(
+                      child: SizedBox(
+                        width: 60,
+                        height: 60,
+                        child: ColoredBox(
+                          color: AppColors.imageBg,
+                          child: thumb == null
+                              ? Icon(ItemThumb.iconFor(c.name), size: 26, color: AppColors.primary)
+                              : CutoutImage(
+                                  thumb,
+                                  background: AppColors.imageBg,
+                                  cacheWidth: 200,
+                                  fit: BoxFit.cover,
+                                  fallback: Icon(ItemThumb.iconFor(c.name), size: 26, color: AppColors.primary),
+                                ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 150),
+                          child: Text(
+                            tr(c.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: kHead(14, weight: FontWeight.w600, lh: 19),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr('{0} món', [count]),
+                          style: kText(12, FontWeight.w400, color: AppColors.muted),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Blog của chúng tôi: bo góc 20px, ảnh tràn khung, giữ nguyên BannerCenter.blogBanners & showAboutSheet.
+  Widget _ourBlogSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         UbiSectionTitle(
           tr('Blog của chúng tôi'),
-          size: 19,
-          padding: innerPad,
+          size: 18,
           action: tr('Xem tất cả'),
           onAction: () => showAboutSheet(context),
         ),
         const SizedBox(height: 12),
         Padding(
-          padding: innerPad,
+          padding: const EdgeInsets.symmetric(horizontal: pagePadding),
           child: ValueListenableBuilder<List<String>>(
             valueListenable: BannerCenter.blogBanners,
             builder: (_, blogUrls, _) {
               return GestureDetector(
                 onTap: () => showAboutSheet(context),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
-                    height: 176,
+                    height: 180,
                     width: double.infinity,
                     child: blogUrls.isNotEmpty
-                        ? UbiHeroImages(urls: blogUrls, background: AppColors.card, fullBleed: true)
+                        ? UbiHeroImages(urls: blogUrls, background: AppColors.imageBg, fullBleed: true)
                         : Stack(
                             fit: StackFit.expand,
                             children: [
@@ -231,14 +667,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                   gradient: LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
-                                    colors: [Color(0xFF1F2329), Color(0xFF121316), Color(0xFF2B1C14)],
+                                    colors: [Color(0xFF164234), Color(0xFF0F2E24), Color(0xFF2D6A4F)],
                                   ),
                                 ),
                               ),
                               Positioned(
-                                left: 16,
-                                right: 16,
-                                bottom: 14,
+                                left: 18,
+                                right: 18,
+                                bottom: 18,
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
@@ -248,32 +684,32 @@ class _HomeScreenState extends State<HomeScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                             decoration: BoxDecoration(
-                                              color: AppColors.primary,
-                                              borderRadius: BorderRadius.circular(6),
+                                              color: AppColors.accent.withValues(alpha: 0.25),
+                                              borderRadius: BorderRadius.circular(20),
                                             ),
-                                            child: Text(appName, style: kText(11.5, FontWeight.w600, color: Colors.white)),
+                                            child: Text(appName, style: kText(11.5, FontWeight.w600, color: AppColors.accentSoft)),
                                           ),
-                                          const SizedBox(height: 6),
+                                          const SizedBox(height: 8),
                                           Text(
                                             tr('Khám phá câu chuyện & cách thuê đồ an toàn'),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: kHead(15.5, weight: FontWeight.w600, color: Colors.white, lh: 21),
+                                            style: kHead(16, weight: FontWeight.w600, color: Colors.white, lh: 22),
                                           ),
                                         ],
                                       ),
                                     ),
                                     const SizedBox(width: 10),
                                     Container(
-                                      width: 34,
-                                      height: 34,
+                                      width: 38,
+                                      height: 38,
                                       decoration: BoxDecoration(
                                         color: Colors.white.withValues(alpha: 0.2),
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
+                                      child: const Icon(Icons.arrow_forward_rounded, size: 19, color: Colors.white),
                                     ),
                                   ],
                                 ),
@@ -287,78 +723,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _newArrivalsSection(List<Item> newest, EdgeInsets innerPad) {
-    final safeIdx = _newIndex.clamp(0, newest.length - 1);
-    final item = newest[safeIdx];
-    final canPrev = safeIdx > 0;
-    final canNext = safeIdx < newest.length - 1;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        UbiSectionTitle(
-          tr('Đồ mới đăng'),
-          size: 19,
-          padding: innerPad,
-          action: tr('Xem tất cả'),
-          onAction: () => _openExplore(ItemFilter(sort: 'newest')),
-        ),
-        const SizedBox(height: 14),
-        Padding(
-          padding: innerPad,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: UbiFeaturedProductCard(
-              key: ValueKey(item.id),
-              item: item,
-              height: 192,
-              onTap: () => _openItem(item),
-            ),
-          ),
-        ),
-        if (newest.length > 1) ...[
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _pagerButton(
-                icon: Icons.chevron_left_rounded,
-                active: false,
-                enabled: canPrev,
-                onTap: () => setState(() => _newIndex = safeIdx - 1),
-              ),
-              const SizedBox(width: 10),
-              _pagerButton(
-                icon: Icons.chevron_right_rounded,
-                active: true,
-                enabled: canNext,
-                onTap: () => setState(() => _newIndex = safeIdx + 1),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _pagerButton({
-    required IconData icon,
-    required bool active,
-    required bool enabled,
-    required VoidCallback onTap,
-  }) {
-    final bg = active ? (enabled ? AppColors.primary : const Color(0xFFFFC3A1)) : AppColors.card;
-    final fg = active ? Colors.white : (enabled ? AppColors.ink : AppColors.hint);
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: enabled ? onTap : null,
-        child: SizedBox(width: 36, height: 36, child: Icon(icon, size: 22, color: fg)),
-      ),
     );
   }
 }

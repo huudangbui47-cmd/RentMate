@@ -1,0 +1,124 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Solution",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "RentMate.sln"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "dotnet-build",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^([^\\s].*)\\((\\d+|\\d+,\\d+|\\d+,\\d+,\\d+,\\d+)\\):\\s+(error|warning|info)\\s+(\\w{1,2}\\d+)\\s*:\\s*(.*)$",
+          "file": 1,
+          "location": 2,
+          "severity": 3,
+          "code": 4,
+          "message": 5
+        }
+      }
+    },
+    {
+      "label": "Run RentMate.Api",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--no-build",
+        "--project",
+        "RentMate.Api",
+        "--launch-profile",
+        "https"
+      ],
+      "dependsOn": "Build Solution",
+      "isBackground": true,
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "silent",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "dotnet-api",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^([^\\s].*)\\((\\d+|\\d+,\\d+|\\d+,\\d+,\\d+,\\d+)\\):\\s+(error|warning|info)\\s+(\\w{1,2}\\d+)\\s*:\\s*(.*)$",
+          "file": 1,
+          "location": 2,
+          "severity": 3,
+          "code": 4,
+          "message": 5
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^(Using launch settings|info:)",
+          "endsPattern": "Now listening on:"
+        }
+      }
+    },
+    {
+      "label": "Run RentMate.AdminSite",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--no-build",
+        "--project",
+        "RentMate.AdminSite",
+        "--launch-profile",
+        "https"
+      ],
+      "dependsOn": "Build Solution",
+      "isBackground": true,
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "silent",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "dotnet-admin",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^([^\\s].*)\\((\\d+|\\d+,\\d+|\\d+,\\d+,\\d+,\\d+)\\):\\s+(error|warning|info)\\s+(\\w{1,2}\\d+)\\s*:\\s*(.*)$",
+          "file": 1,
+          "location": 2,
+          "severity": 3,
+          "code": 4,
+          "message": 5
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^(Using launch settings|info:)",
+          "endsPattern": "Now listening on:"
+        }
+      }
+    },
+    {
+      "label": "Start Api + AdminSite + Chrome",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "try { Start-Process chrome 'https://localhost:7140','https://localhost:7130/swagger' } catch { Start-Process 'https://localhost:7140'; Start-Process 'https://localhost:7130/swagger' }"
+      ],
+      "dependsOn": [
+        "Run RentMate.Api",
+        "Run RentMate.AdminSite"
+      ],
+      "dependsOrder": "parallel",
+      "presentation": {
+        "reveal": "never",
+        "close": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

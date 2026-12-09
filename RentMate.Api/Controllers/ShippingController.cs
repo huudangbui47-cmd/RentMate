@@ -33,6 +33,17 @@ namespace RentMate.Api.Controllers
         [HttpGet("wards")]
         public Task<IActionResult> Wards(int districtId) => Run(() => _shippingService.GetWardsAsync(districtId));
 
+        // GET api/shipping/estimate-fee?districtId=1442&wardCode=20101&weightGram=1000
+        [HttpGet("estimate-fee")]
+        public async Task<IActionResult> EstimateFee(int districtId, string wardCode, int weightGram = 1000)
+        {
+            if (districtId <= 0 || string.IsNullOrWhiteSpace(wardCode))
+                return BadRequest("Thiếu quận/huyện hoặc phường/xã để ước tính phí GHN.");
+
+            var fee = await _shippingService.EstimateFeeAsync(districtId, wardCode.Trim(), weightGram);
+            return Ok(new { fee });
+        }
+
         private static async Task<IActionResult> Run<T>(Func<Task<T>> action)
         {
             try

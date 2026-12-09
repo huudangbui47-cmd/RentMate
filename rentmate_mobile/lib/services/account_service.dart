@@ -14,6 +14,16 @@ class Profile {
   final String address;
   final String? avatarUrl; // null nếu chưa có ảnh đại diện
   final DateTime createdAt;
+  final String? citizenIdNumber;
+  final String? citizenIdFrontUrl;
+  final String? citizenIdBackUrl;
+  final String identityStatus; // None | Pending | Verified | Rejected
+  final String? identityRejectionReason;
+  final DateTime? identityVerifiedAt;
+  final num unpaidPenaltyAmount;
+  final int ownerFaultCancelCount;
+
+  bool get isIdentityVerified => identityStatus == 'Verified';
 
   Profile.fromJson(Map<String, dynamic> j)
     : userId = (j['userId'] ?? '') as String,
@@ -22,7 +32,15 @@ class Profile {
       phoneNumber = (j['phoneNumber'] ?? '') as String,
       address = (j['address'] ?? '') as String,
       avatarUrl = j['avatarUrl'] == null ? null : imageFullUrl(j['avatarUrl'] as String),
-      createdAt = DateTime.parse(j['createdAt'] as String);
+      createdAt = DateTime.parse(j['createdAt'] as String),
+      citizenIdNumber = j['citizenIdNumber'] as String?,
+      citizenIdFrontUrl = j['citizenIdFrontUrl'] == null ? null : imageFullUrl(j['citizenIdFrontUrl'] as String),
+      citizenIdBackUrl = j['citizenIdBackUrl'] == null ? null : imageFullUrl(j['citizenIdBackUrl'] as String),
+      identityStatus = (j['identityStatus'] ?? 'None') as String,
+      identityRejectionReason = j['identityRejectionReason'] as String?,
+      identityVerifiedAt = j['identityVerifiedAt'] == null ? null : DateTime.parse(j['identityVerifiedAt'] as String),
+      unpaidPenaltyAmount = (j['unpaidPenaltyAmount'] ?? 0) as num,
+      ownerFaultCancelCount = (j['ownerFaultCancelCount'] ?? 0) as int;
 }
 
 /// Hồ sơ công khai của người khác (không có email, số điện thoại, địa chỉ).
@@ -31,12 +49,14 @@ class PublicProfile {
   final String fullName;
   final String? avatarUrl;
   final DateTime createdAt;
+  final bool isIdentityVerified;
 
   PublicProfile.fromJson(Map<String, dynamic> j)
     : userId = (j['userId'] ?? '') as String,
       fullName = (j['fullName'] ?? '') as String,
       avatarUrl = j['avatarUrl'] == null ? null : imageFullUrl(j['avatarUrl'] as String),
-      createdAt = DateTime.parse(j['createdAt'] as String);
+      createdAt = DateTime.parse(j['createdAt'] as String),
+      isIdentityVerified = (j['isIdentityVerified'] ?? false) as bool;
 }
 
 class AccountService {
@@ -74,6 +94,24 @@ class AccountService {
     final req = http.MultipartRequest('POST', Uri.parse('$apiBaseUrl/api/Account/avatar'))
       ..headers.addAll(headers)
       ..files.add(await http.MultipartFile.fromPath('file', file.path, filename: file.name));
+    final res = await http.Response.fromStream(await req.send());
+    checkResponse(res);
+    return Profile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Gửi số CCCD 12 số kèm ảnh mặt trước & mặt sau để quản trị duyệt.
+  Future<Profile> submitIdentity({
+    required String citizenIdNumber,
+    required XFile frontFile,
+    required XFile backFile,
+  }) async {
+    final headers = await AuthService().authHeaders();
+    headers.remove('Content-Type');
+    final req = http.MultipartRequest('POST', Uri.parse('$apiBaseUrl/api/Account/identity'))
+      ..headers.addAll(headers)
+      ..fields['citizenIdNumber'] = citizenIdNumber.trim()
+      ..files.add(await http.MultipartFile.fromPath('frontFile', frontFile.path, filename: frontFile.name))
+      ..files.add(await http.MultipartFile.fromPath('backFile', backFile.path, filename: backFile.name));
     final res = await http.Response.fromStream(await req.send());
     checkResponse(res);
     return Profile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);

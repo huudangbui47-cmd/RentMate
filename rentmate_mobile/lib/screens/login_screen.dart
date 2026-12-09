@@ -84,11 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(hintText: 'email@example.com'),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return tr('Vui lòng nhập email');
-                  if (!v.contains('@')) return tr('Email không hợp lệ');
-                  return null;
-                },
+                validator: emailError,
               ),
             ),
             const SizedBox(height: 14),

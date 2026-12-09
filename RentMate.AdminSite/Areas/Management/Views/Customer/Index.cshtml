@@ -1,14 +1,26 @@
 @using System.Text.Json
 @model CustomerListViewModel
+@inject IConfiguration Configuration
 
 @{
     ViewData["Title"] = "Khách hàng";
+    string apiBaseUrl = (Configuration["ApiBaseUrl"] ?? "https://localhost:7130").TrimEnd('/');
+
+    string? ToImageSrc(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        if (url.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)) return apiBaseUrl + url;
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? url : null;
+    }
+
+    bool isFiltered = !string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.IsActive.HasValue || Model.IdentityStatus.HasValue;
 }
 
 <form method="get" asp-action="Index" class="admin-toolbar">
     <div class="admin-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input asp-for="SearchTerm" name="searchTerm" class="form-control" placeholder="Tìm tên, email hoặc số điện thoại..." autocomplete="off" />
+        <input asp-for="SearchTerm" name="searchTerm" class="form-control" placeholder="Tìm tên, email, SĐT hoặc số CCCD..." autocomplete="off" />
     </div>
     <div class="admin-filterbar">
         <select name="isActive" class="form-select" onchange="this.form.submit()">
@@ -16,21 +28,34 @@
             <option value="true" selected="@(Model.IsActive == true)">Hoạt động</option>
             <option value="false" selected="@(Model.IsActive == false)">Đã khóa</option>
         </select>
+        <select name="identityStatus" class="form-select" onchange="this.form.submit()">
+            <option value="">Tất cả eKYC</option>
+            <option value="@IdentityStatus.Pending" selected="@(Model.IdentityStatus == IdentityStatus.Pending)">Chờ duyệt CCCD (@Model.PendingIdentityCount)</option>
+            <option value="@IdentityStatus.Verified" selected="@(Model.IdentityStatus == IdentityStatus.Verified)">Đã xác thực</option>
+            <option value="@IdentityStatus.Rejected" selected="@(Model.IdentityStatus == IdentityStatus.Rejected)">Từ chối CCCD</option>
+            <option value="@IdentityStatus.None" selected="@(Model.IdentityStatus == IdentityStatus.None)">Chưa xác thực</option>
+        </select>
         <button type="submit" class="btn btn-outline-primary">Lọc</button>
-        @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.IsActive.HasValue)
+        @if (isFiltered)
         {
             <a asp-action="Index" class="admin-clear-link">Xóa lọc</a>
         }
     </div>
-    @if (User.IsInRole("Admin"))
-    {
-        <div class="admin-toolbar-actions">
+    <div class="admin-toolbar-actions d-flex flex-wrap gap-2">
+        @if (Model.PendingIdentityCount > 0 && Model.IdentityStatus != IdentityStatus.Pending)
+        {
+            <a asp-action="Index" asp-route-identityStatus="@IdentityStatus.Pending" class="btn btn-warning">
+                <i class="ti ti-id me-1"></i>Có @Model.PendingIdentityCount CCCD chờ duyệt
+            </a>
+        }
+        @if (User.IsInRole("Admin"))
+        {
             <a asp-action="Create" class="btn btn-primary admin-btn-icon">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 Thêm khách hàng
             </a>
-        </div>
-    }
+        }
+    </div>
 </form>
 
 <div class="card admin-table-card">
@@ -40,8 +65,8 @@
                 <tr>
                     <th>Họ tên</th>
                     <th>Liên hệ</th>
-                    <th class="text-center">Đồ đăng</th>
-                    <th class="text-center">Lượt thuê</th>
+                    <th>CCCD (eKYC)</th>
+                    <th class="text-center">Đồ / Thuê</th>
                     <th>Ngày tạo</th>
                     <th>Trạng thái</th>
                     <th class="text-end">Thao tác</th>
@@ -54,6 +79,17 @@
                 }
                 @foreach (var item in Model.Customers)
                 {
+                    string kycBadge = item.IdentityStatus switch
+                    {
+                        IdentityStatus.Verified => "admin-badge-success",
+                        IdentityStatus.Pending => "admin-badge-warning",
+                        IdentityStatus.Rejected => "admin-badge-danger",
+                        _ => "admin-badge-muted"
+                    };
+                    string? frontSrc = ToImageSrc(item.CitizenIdFrontUrl);
+                    string? backSrc = ToImageSrc(item.CitizenIdBackUrl);
+                    bool hasKycPhotos = frontSrc != null || backSrc != null;
+
                     <tr>
                         <td class="fw-semibold">
                             @item.FullName
@@ -61,13 +97,29 @@
                             {
                                 <div class="small text-muted fw-normal">@item.Address</div>
                             }
+                            @if (item.UnpaidPenaltyAmount > 0)
+                            {
+                                <div class="mt-1">
+                                    <span class="admin-badge admin-badge-danger">Nợ bồi thường: @item.UnpaidPenaltyAmount.ToString("N0") đ</span>
+                                </div>
+                            }
                         </td>
                         <td>
                             <div>@item.Email</div>
                             <small class="text-muted">@item.PhoneNumber</small>
                         </td>
-                        <td class="text-center">@item.ItemCount</td>
-                        <td class="text-center">@item.RentalCount</td>
+                        <td>
+                            <span class="admin-badge @kycBadge">@item.IdentityStatusText</span>
+                            @if (!string.IsNullOrEmpty(item.CitizenIdNumber))
+                            {
+                                <div class="small text-muted mt-1"><code>@item.CitizenIdNumber</code></div>
+                            }
+                            @if (item.IdentityStatus == IdentityStatus.Rejected && !string.IsNullOrWhiteSpace(item.IdentityRejectionReason))
+                            {
+                                <div class="small text-danger mt-1" title="@item.IdentityRejectionReason">Lý do: @item.IdentityRejectionReason</div>
+                            }
+                        </td>
+                        <td class="text-center text-nowrap">@item.ItemCount / @item.RentalCount</td>
                         <td class="text-muted">@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                         <td>
                             @if (item.IsActive)
@@ -93,6 +145,22 @@
                                 string lockTitle = item.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản";
                             }
                             <div class="admin-row-actions">
+                                @if (hasKycPhotos || item.IdentityStatus == IdentityStatus.Pending)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm @(item.IdentityStatus == IdentityStatus.Pending ? "btn-warning" : "btn-outline-secondary")"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#kycReviewModal"
+                                            data-kyc-id="@item.Id"
+                                            data-kyc-name="@item.FullName"
+                                            data-kyc-number="@(item.CitizenIdNumber ?? "Chưa có")"
+                                            data-kyc-front="@(frontSrc ?? "")"
+                                            data-kyc-back="@(backSrc ?? "")"
+                                            data-kyc-pending="@(item.IdentityStatus == IdentityStatus.Pending ? "true" : "false")">
+                                        @(item.IdentityStatus == IdentityStatus.Pending ? "Duyệt CCCD" : "Xem CCCD")
+                                    </button>
+                                }
+
                                 @if (User.IsInRole("Admin"))
                                 {
                                     <button type="button" class="btn admin-row-primary" data-edit-modal="#customerEditModal" data-edit-values="@editValues">Sửa</button>
@@ -126,11 +194,75 @@
     <nav aria-label="Phân trang" class="d-flex flex-wrap gap-2 justify-content-center mt-3">
         @for (int i = 1; i <= Model.TotalPages; i++)
         {
-            <a asp-action="Index" asp-route-page="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-isActive="@Model.IsActive"
+            <a asp-action="Index" asp-route-page="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-isActive="@Model.IsActive" asp-route-identityStatus="@Model.IdentityStatus"
                class="btn @(Model.Page == i ? "btn-primary" : "btn-outline-primary")" aria-current="@(Model.Page == i ? "page" : null)">@i</a>
         }
     </nav>
 }
+
+@* Modal xem và duyệt / từ chối CCCD *@
+<div class="modal fade" id="kycReviewModal" tabindex="-1" aria-labelledby="kycReviewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="kycReviewTitle">Hồ sơ CCCD của <span id="kycModalName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <span class="text-muted">Số CCCD: </span>
+                    <code class="fs-5 fw-bold" id="kycModalNumber"></code>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="small fw-semibold mb-1">Mặt trước CCCD</div>
+                        <a id="kycFrontLink" href="#" target="_blank" rel="noopener">
+                            <img id="kycFrontImg" src="" alt="Mặt trước CCCD" class="img-fluid rounded border w-100" style="max-height: 260px; object-fit: cover;" />
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small fw-semibold mb-1">Mặt sau CCCD</div>
+                        <a id="kycBackLink" href="#" target="_blank" rel="noopener">
+                            <img id="kycBackImg" src="" alt="Mặt sau CCCD" class="img-fluid rounded border w-100" style="max-height: 260px; object-fit: cover;" />
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between" id="kycModalActions">
+                <button type="button" class="btn btn-outline-danger" id="kycOpenRejectBtn" data-bs-toggle="modal" data-bs-target="#rejectKycModal">Từ chối</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Đóng</button>
+                    <form asp-action="ApproveIdentity" asp-route-returnIdentityStatus="@Model.IdentityStatus" method="post" class="m-0">
+                        <input type="hidden" name="id" id="kycApproveId" />
+                        <button type="submit" class="btn btn-success" onclick="return confirm('Xác nhận duyệt hồ sơ CCCD này?');">Duyệt CCCD</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rejectKycModal" data-reason-modal tabindex="-1" aria-labelledby="rejectKycTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="RejectIdentity" asp-route-returnIdentityStatus="@Model.IdentityStatus" method="post" class="modal-content">
+            <input type="hidden" name="id" id="kycRejectId" />
+            <div class="modal-header">
+                <h5 class="modal-title" id="rejectKycTitle">Từ chối hồ sơ CCCD</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Từ chối CCCD của <strong id="kycRejectName"></strong>?</p>
+                <label for="kycRejectReason" class="form-label">Lý do từ chối (khách sẽ thấy trong app)</label>
+                <textarea id="kycRejectReason" name="reason" class="form-control" rows="3" maxlength="500" required
+                          placeholder="Ví dụ: Ảnh mặt trước bị mờ số CCCD, vui lòng chụp rõ nét hơn."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-danger">Từ chối CCCD</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 @if (User.IsInRole("Admin"))
 {
@@ -166,7 +298,6 @@
                             <label for="customerEditAddress" class="form-label">Địa chỉ</label>
                             <input type="text" id="customerEditAddress" name="Address" maxlength="200" class="form-control" autocomplete="off" />
                         </div>
-
                     </div>
 
                     <div class="modal-footer">
@@ -177,4 +308,35 @@
             </div>
         </div>
     </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            const modal = document.getElementById("kycReviewModal");
+            if (!modal) return;
+            modal.addEventListener("show.bs.modal", function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) return;
+                const id = btn.getAttribute("data-kyc-id") || "";
+                const name = btn.getAttribute("data-kyc-name") || "";
+                const number = btn.getAttribute("data-kyc-number") || "";
+                const front = btn.getAttribute("data-kyc-front") || "";
+                const back = btn.getAttribute("data-kyc-back") || "";
+                const pending = btn.getAttribute("data-kyc-pending") === "true";
+
+                document.getElementById("kycModalName").textContent = name;
+                document.getElementById("kycModalNumber").textContent = number;
+                document.getElementById("kycFrontImg").src = front;
+                document.getElementById("kycFrontLink").href = front || "#";
+                document.getElementById("kycBackImg").src = back;
+                document.getElementById("kycBackLink").href = back || "#";
+                document.getElementById("kycApproveId").value = id;
+                document.getElementById("kycRejectId").value = id;
+                document.getElementById("kycRejectName").textContent = name;
+
+                document.getElementById("kycModalActions").style.display = pending ? "flex" : "none";
+            });
+        })();
+    </script>
 }

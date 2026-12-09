@@ -69,10 +69,10 @@ class KitButton extends StatelessWidget {
     final bg = light ? Colors.white : AppColors.primary;
     final fg = light ? AppColors.ink : Colors.white;
     return Material(
-      color: enabled ? bg : const Color(0xFFFFC3A1),
-      borderRadius: BorderRadius.circular(10),
+      color: enabled ? bg : AppColors.primary.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(28),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(28),
         onTap: enabled ? onPressed : null,
         child: Padding(
           padding: small
@@ -106,8 +106,8 @@ class KitBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final button = Material(
-      color: AppColors.card,
-      shape: const CircleBorder(),
+      color: Colors.white,
+      shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
@@ -384,7 +384,10 @@ class RcCard extends StatelessWidget {
       padding: margin,
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(cardRadius),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -608,15 +611,12 @@ class RcSquareImage extends StatelessWidget {
             builder: (context, c) {
               final fallback = ItemThumb(categoryName: categoryName, size: c.maxWidth, height: c.maxHeight, radius: 0);
               if (url == null) return fallback;
-              return Padding(
-                padding: EdgeInsets.all(inset),
-                child: Image.network(
-                  url!,
-                  fit: BoxFit.contain,
-                  color: background,
-                  colorBlendMode: BlendMode.multiply,
-                  errorBuilder: (_, _, _) => fallback,
-                ),
+              return Image.network(
+                url!,
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
               );
             },
           ),

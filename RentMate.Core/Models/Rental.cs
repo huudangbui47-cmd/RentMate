@@ -40,10 +40,19 @@ namespace RentMate.Core.Models
 
         public DateTime? DamageClaimedAt { get; set; }
 
-        // Người thuê khiếu nại mức bồi thường, quản trị viên phân xử
+        // Người thuê khiếu nại / tranh chấp, quản trị viên phân xử
         public string? DisputeReason { get; set; }
 
         public DateTime? DisputedAt { get; set; }
+
+        // Phân loại tranh chấp: DamageClaim | SuspectedSwap | DeliveryRejected | HiddenDefect
+        public string? DisputeType { get; set; }
+
+        // Mốc thời gian người thuê báo lỗi ẩn trong khung giờ vàng (InspectionWindowHours giờ đầu)
+        public DateTime? HiddenDefectReportedAt { get; set; }
+
+        // Ảnh bằng chứng đính kèm khi từ chối nhận hàng hoặc báo lỗi ẩn (phân tách bằng ký tự xuống dòng)
+        public string? DisputeEvidenceUrls { get; set; }
 
         public string? ResolutionNote { get; set; }
 
@@ -76,6 +85,40 @@ namespace RentMate.Core.Models
 
         public DateTime? ExpectedDeliveryAt { get; set; }
 
+        // Vận chuyển chiều trả về & chống bấm trả khống
+        public DeliveryMethod ReturnDeliveryMethod { get; set; } = DeliveryMethod.Meetup;
+
+        public string? ReturnShippingOrderCode { get; set; }
+
+        public decimal? ReturnShippingFee { get; set; }
+
+        public DateTime? ReturnShippingCreatedAt { get; set; }
+
+        // Mốc shipper GHN lấy hàng trả (dừng tính ngày trễ) & giao tới tay chủ đồ (bắt đầu tính 3 ngày kiểm tra)
+        public DateTime? ReturnPickedAt { get; set; }
+
+        public DateTime? ReturnDeliveredAt { get; set; }
+
+        // Mốc chủ đồ xác nhận đã nhận lại đồ (cho đơn trả trực tiếp Meetup)
+        public DateTime? OwnerConfirmedReturnAt { get; set; }
+
+        // Quá hạn trả đồ & trả đồ sớm
+        public int LateDays { get; set; }
+
+        public decimal LateFee { get; set; }
+
+        public decimal EarlyReturnRefund { get; set; }
+
+        // Gia hạn thuê (đã tạm trừ PendingExtensionAmount vào ví tạm giữ chờ chủ đồ duyệt)
+        public DateTime? PendingExtensionEndDate { get; set; }
+
+        public decimal PendingExtensionAmount { get; set; }
+
+        public DateTime? PendingExtensionRequestedAt { get; set; }
+
+        // Phần thiệt hại / phí phạt vượt quá tiền cọc được ghi vào nợ UnpaidPenaltyAmount của người thuê
+        public decimal ExceedDepositPenalty { get; set; }
+
         // Đồ đến tay trễ hơn ngày bắt đầu: số ngày đã lùi hạn trả,
         // hoặc tiền thuê hoàn lại khi không lùi được (vướng lịch người thuê sau)
         public int ShiftedDays { get; set; }
@@ -105,5 +148,8 @@ namespace RentMate.Core.Models
 
         public ICollection<Review> Reviews { get; set; }
             = new List<Review>();
+
+        public ICollection<ChatMessage> ChatMessages { get; set; }
+            = new List<ChatMessage>();
     }
 }

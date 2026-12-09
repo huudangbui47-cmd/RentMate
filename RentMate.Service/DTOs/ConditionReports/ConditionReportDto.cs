@@ -33,6 +33,8 @@ namespace RentMate.Service.DTOs.ConditionReports
 
         public bool? AiSameItem { get; set; }
 
+        public bool SuspectedSwap { get; set; }
+
         public decimal? AiSuggestedDeduction { get; set; }
     }
 }

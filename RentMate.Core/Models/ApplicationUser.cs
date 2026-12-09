@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using RentMate.Core.Enums;
 
 namespace RentMate.Core.Models
 {
@@ -22,6 +23,25 @@ namespace RentMate.Core.Models
         public string? BankName { get; set; }
 
         public string? BankAccountNumber { get; set; }
+
+        // Xác thực danh tính CCCD (eKYC)
+        public string? CitizenIdNumber { get; set; }
+
+        public string? CitizenIdFrontUrl { get; set; }
+
+        public string? CitizenIdBackUrl { get; set; }
+
+        public IdentityStatus IdentityStatus { get; set; } = IdentityStatus.None;
+
+        public string? IdentityRejectionReason { get; set; }
+
+        public DateTime? IdentityVerifiedAt { get; set; }
+
+        // Khoản nợ bồi thường vượt tiền cọc chưa thanh toán
+        public decimal UnpaidPenaltyAmount { get; set; }
+
+        // Số lần chủ đồ giao trễ làm hủy đơn đã thanh toán
+        public int OwnerFaultCancelCount { get; set; }
 
         public ICollection<Item> Items { get; set; }
             = new List<Item>();

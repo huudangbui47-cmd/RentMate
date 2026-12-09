@@ -76,10 +76,10 @@ class _ShippingScreenState extends State<ShippingScreen> {
                       ],
                       if (t.orderCode != null || t.expectedDeliveryAt != null || t.shippingFee != null)
                         const Divider(height: 24),
-                      if (t.orderCode != null) InfoRow(tr('Mã vận đơn'), t.orderCode!),
+                      if (t.orderCode != null) InfoRow(tr('Mã vận đơn chiều đi'), t.orderCode!),
                       if (t.expectedDeliveryAt != null)
                         InfoRow(tr('Dự kiến giao'), fmtDate(t.expectedDeliveryAt!.toLocal())),
-                      if (t.shippingFee != null) InfoRow(tr('Phí ship (RentMate trả)'), formatVnd(t.shippingFee!)),
+                      if (t.shippingFee != null) InfoRow(tr('Phí ship chiều đi'), formatVnd(t.shippingFee!)),
                       if (t.shipToText != null) ...[
                         const SizedBox(height: 8),
                         LocationText(tr('Giao đến: {0}', [t.shipToText])),
@@ -87,16 +87,60 @@ class _ShippingScreenState extends State<ShippingScreen> {
                     ],
                   ),
                 ),
+                if (t.returnDeliveryMethod == 'Ghn' || t.returnOrderCode != null) ...[
+                  const SizedBox(height: 12),
+                  RcCard(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const RcIconCircle(Icons.assignment_return_outlined, size: 44),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(tr('Chiều trả hàng (GHN)'), style: kText(15.5, FontWeight.w600)),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    t.returnOrderCode != null
+                                        ? tr('Phí ship chiều trả khấu trừ vào cọc khi tất toán')
+                                        : tr('Chưa tạo vận đơn GHN chiều trả'),
+                                    style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (t.returnStatusText != null) ...[
+                          const SizedBox(height: 12),
+                          StatusBadge(t.returnStatusText!, AppColors.primary),
+                        ],
+                        if (t.returnOrderCode != null || t.returnShippingFee != null) const Divider(height: 22),
+                        if (t.returnOrderCode != null) InfoRow(tr('Mã vận đơn chiều trả'), t.returnOrderCode!),
+                        if (t.returnShippingFee != null)
+                          InfoRow(tr('Phí ship chiều trả'), formatVnd(t.returnShippingFee!)),
+                        if (t.returnPickedAt != null)
+                          InfoRow(tr('GHN đã lấy hàng trả'), fmtDateTime(t.returnPickedAt!.toLocal())),
+                        if (t.returnDeliveredAt != null)
+                          InfoRow(tr('GHN đã giao chủ đồ'), fmtDateTime(t.returnDeliveredAt!.toLocal())),
+                      ],
+                    ),
+                  ),
+                ],
                 if (t.warning != null) ...[const SizedBox(height: 12), NoticeBox(t.warning!, color: AppColors.warning)],
                 const SizedBox(height: 12),
-                // Dòng thời gian trong khối trắng có nhãn xám
+                // Dòng thời gian trong khối trắng bo 20 chuẩn Selmate
                 RcCard(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(tr('Tiến trình'), style: kText(13, FontWeight.w300, color: AppColors.muted)),
-                      const SizedBox(height: 14),
+                      Text(tr('Tiến trình'), style: kText(14, FontWeight.w600, color: AppColors.ink)),
+                      const SizedBox(height: 16),
                       for (var i = 0; i < t.steps.length; i++) _step(t.steps[i], isLast: i == t.steps.length - 1),
                     ],
                   ),
@@ -116,7 +160,7 @@ class _ShippingScreenState extends State<ShippingScreen> {
   }
 
   Widget _step(ShippingStep s, {required bool isLast}) {
-    final color = s.done ? AppColors.primary : AppColors.border;
+    final color = s.done ? AppColors.accent : AppColors.border;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,7 +174,7 @@ class _ShippingScreenState extends State<ShippingScreen> {
                   height: 24,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: s.done ? AppColors.primary : Colors.white,
+                    color: s.done ? AppColors.accent : Colors.white,
                     border: Border.all(color: color, width: 2),
                   ),
                   child: s.done ? const Icon(Icons.check_rounded, size: 15, color: Colors.white) : null,
@@ -149,7 +193,7 @@ class _ShippingScreenState extends State<ShippingScreen> {
                   Text(
                     s.title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w400,
+                      fontWeight: s.done ? FontWeight.w500 : FontWeight.w400,
                       fontSize: 15,
                       color: s.done ? AppColors.ink : AppColors.muted,
                     ),

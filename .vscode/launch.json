@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "RentMate: Tất cả (Api + AdminSite + Flutter)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/rentmate_mobile",
+      "program": "lib/main.dart",
+      "preLaunchTask": "Start Api + AdminSite + Chrome"
+    },
+    {
+      "name": "RentMate: Chỉ Flutter (khi Api & AdminSite đang chạy)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/rentmate_mobile",
+      "program": "lib/main.dart"
+    }
+  ]
+}

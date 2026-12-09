@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RentMate.Core.Enums;
 using RentMate.Core.ViewModels;
 using RentMate.Service.Interfaces;
 
@@ -16,9 +17,9 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
             _customerService = customerService;
         }
 
-        public async Task<IActionResult> Index(string? searchTerm, bool? isActive, int page = 1)
+        public async Task<IActionResult> Index(string? searchTerm, bool? isActive, IdentityStatus? identityStatus, int page = 1)
         {
-            var model = await _customerService.SearchAsync(searchTerm, isActive, page);
+            var model = await _customerService.SearchAsync(searchTerm, isActive, identityStatus, page);
 
             return View(model);
         }
@@ -123,6 +124,40 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ApproveIdentity(string id, IdentityStatus? returnIdentityStatus)
+        {
+            try
+            {
+                await _customerService.ApproveIdentityAsync(id, GetCurrentUserId(), GetIpAddress());
+                TempData["Success"] = "Đã duyệt xác thực CCCD cho khách hàng.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Index), new { identityStatus = returnIdentityStatus });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RejectIdentity(string id, string reason, IdentityStatus? returnIdentityStatus)
+        {
+            try
+            {
+                await _customerService.RejectIdentityAsync(id, reason, GetCurrentUserId(), GetIpAddress());
+                TempData["Success"] = "Đã từ chối hồ sơ CCCD và thông báo cho khách hàng.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Index), new { identityStatus = returnIdentityStatus });
         }
 
         private string GetFirstModelError()

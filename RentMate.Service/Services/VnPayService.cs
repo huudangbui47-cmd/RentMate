@@ -57,10 +57,10 @@ namespace RentMate.Service.Services
 
             if (dto.RentalId != null)
             {
-                // Nạp đúng số còn thiếu để trả đơn (server tự tính, không tin số app gửi)
+                // Nạp đúng số còn thiếu để trả đơn (server tự tính gồm thuê + cọc + phí ship chiều đi nếu có)
                 var rental = await _unitOfWork.Rentals
                     .BuildQuery(r => r.Id == dto.RentalId)
-                    .Select(r => new { r.RenterId, r.Status, Total = r.TotalPrice + r.DepositAmount })
+                    .Select(r => new { r.RenterId, r.Status, Total = r.TotalPrice + r.DepositAmount + (r.ShippingFee ?? 0m) })
                     .FirstOrDefaultAsync()
                     ?? throw new ArgumentException("Đơn thuê không tồn tại.");
 

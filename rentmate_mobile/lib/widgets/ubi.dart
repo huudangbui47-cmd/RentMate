@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -11,9 +12,8 @@ import 'ui.dart';
 
 // Các khối giao diện khớp từng chi tiết 4 bảng mockup RentMate (Automotive E-commerce / Carvo).
 
-/// Thanh điều hướng dưới chuẩn Board 1 & Board 4:
-/// nền trắng sạch bo góc trên 20 + bóng mềm, 4 tab rõ nét (đang chọn cam #FF5C00),
-/// ở giữa là quả cầu cam phát sáng mượt (không viền trắng dày).
+/// Thanh điều hướng dưới phong cách Selmate tối giản:
+/// nền trắng sạch, viền trên mảnh #EAECEB, icon line gọn, active xanh rừng đậm #164234, nút tròn + ở giữa.
 class UbiNavBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
@@ -49,8 +49,8 @@ class UbiNavBar extends StatelessWidget {
                 children: [
                   Icon(
                     i == index ? items[i].$2 : items[i].$1,
-                    size: 23,
-                    color: i == index ? AppColors.primary : const Color(0xFF6B6B70),
+                    size: 22,
+                    color: i == index ? AppColors.primary : AppColors.muted,
                   ),
                   if (dots.contains(i))
                     Positioned(
@@ -68,15 +68,15 @@ class UbiNavBar extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 4),
               Text(
                 items[i].$3,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: kText(
-                  11.5,
+                  11,
                   i == index ? FontWeight.w600 : FontWeight.w400,
-                  color: i == index ? AppColors.primary : const Color(0xFF6B6B70),
+                  color: i == index ? AppColors.primary : AppColors.muted,
                 ),
               ),
             ],
@@ -87,17 +87,17 @@ class UbiNavBar extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [BoxShadow(color: Color(0x0F000000), blurRadius: 16, offset: Offset(0, -3))],
+        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        boxShadow: [BoxShadow(color: Color(0x08000000), blurRadius: 12, offset: Offset(0, -2))],
       ),
       padding: EdgeInsets.fromLTRB(6, 8, 6, bottom > 0 ? bottom : 10),
       child: SizedBox(
-        height: 50,
+        height: 52,
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             for (var i = 0; i < half; i++) item(i),
-            if (center != null) SizedBox(width: 68, child: OverflowBox(maxHeight: 82, child: center)),
+            if (center != null) SizedBox(width: 64, child: Center(child: center)),
             for (var i = half; i < items.length; i++) item(i),
           ],
         ),
@@ -106,7 +106,7 @@ class UbiNavBar extends StatelessWidget {
   }
 }
 
-/// Quả cầu tròn cam phát sáng mềm nổi giữa thanh điều hướng (khớp Board 1 & Board 4).
+/// Nút tròn + ở giữa thanh điều hướng: xanh rừng đậm #164234 nổi nhẹ, tối giản.
 class UbiCenterButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -115,32 +115,20 @@ class UbiCenterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Transform.translate(
-      offset: const Offset(0, -10),
-      child: Tooltip(
-        message: tooltip,
-        child: GestureDetector(
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppColors.primary,
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: AppColors.primary.withValues(alpha: 0.3),
+        child: InkWell(
+          customBorder: const CircleBorder(),
           onTap: onTap,
-          child: Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const RadialGradient(
-                center: Alignment(-0.25, -0.35),
-                colors: [Color(0xFFFFA95E), AppColors.primary, Color(0xFFE54800)],
-                stops: [0, 0.58, 1],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.38),
-                  blurRadius: 16,
-                  spreadRadius: 0.5,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 26, color: Colors.white),
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Icon(icon, size: 25, color: Colors.white),
           ),
         ),
       ),
@@ -172,7 +160,7 @@ class UbiBadge extends StatelessWidget {
   }
 }
 
-/// Nút tròn trắng hoàn toàn (Circle) có bóng nhẹ đúng ảnh mẫu Behance (nút chuông thông báo).
+/// Nút tròn nền trắng viền mảnh phong cách Selmate (Yêu thích, Thông báo).
 class UbiIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
@@ -182,35 +170,35 @@ class UbiIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: Color(0x0E000000), blurRadius: 10, offset: Offset(0, 2))],
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(icon, size: 22, color: AppColors.ink),
-            if (badge > 0)
-              Positioned(
-                top: 9,
-                right: 10,
-                child: Container(
-                  width: 7.5,
-                  height: 7.5,
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.2),
+    final button = Material(
+      color: Colors.white,
+      shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, size: 20, color: AppColors.ink),
+              if (badge > 0)
+                Positioned(
+                  top: 8,
+                  right: 9,
+                  child: Container(
+                    width: 7.5,
+                    height: 7.5,
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.2),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -221,8 +209,7 @@ class UbiIconButton extends StatelessWidget {
   }
 }
 
-/// Đầu Trang chủ chuẩn ảnh mẫu Behance:
-/// vòng tròn trắng chứa ghim cam viền mảnh · "Khu vực nhận đồ" · tỉnh + ⌄ · bên phải là nút chuông tròn trắng.
+/// Đầu Trang chủ tối giản: icon vị trí + tên tỉnh/thành (Toàn quốc ▾) bên trái, các nút tròn viền mảnh bên phải.
 class UbiLocationHeader extends StatelessWidget {
   final String place;
   final VoidCallback? onPlaceTap;
@@ -238,24 +225,24 @@ class UbiLocationHeader extends StatelessWidget {
             onTap: onPlaceTap,
             behavior: HitTestBehavior.opaque,
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.tint,
                     shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: Color(0x0E000000), blurRadius: 10, offset: Offset(0, 2))],
                   ),
-                  child: const Icon(Icons.location_on_outlined, size: 22, color: AppColors.primary),
+                  child: const Icon(Icons.location_on_outlined, size: 18, color: AppColors.primary),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 9),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(tr('Khu vực nhận đồ'), style: kText(12, FontWeight.w400, color: AppColors.muted)),
+                      Text(tr('Khu vực nhận đồ'), style: kText(11, FontWeight.w400, color: AppColors.muted)),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -264,11 +251,11 @@ class UbiLocationHeader extends StatelessWidget {
                               place,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: kHead(15, weight: FontWeight.w500, lh: 20),
+                              style: kHead(14.5, weight: FontWeight.w600, lh: 19),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF2C2C2E)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppColors.muted),
                         ],
                       ),
                     ],
@@ -337,10 +324,10 @@ class UbiSearchBar extends StatelessWidget {
             height: 46,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(28),
               border: Border.all(color: AppColors.border),
             ),
-            padding: const EdgeInsets.only(left: 14, right: 4),
+            padding: const EdgeInsets.only(left: 16, right: 6),
             child: Row(
               children: [
                 const Icon(Icons.search_rounded, size: 20, color: AppColors.muted),
@@ -382,12 +369,18 @@ class UbiSearchBar extends StatelessWidget {
         if (onTrailing != null) ...[
           const SizedBox(width: 10),
           Material(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(10),
+            color: trailingActive ? AppColors.primary : Colors.white,
+            shape: CircleBorder(
+              side: BorderSide(color: trailingActive ? AppColors.primary : AppColors.border),
+            ),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              customBorder: const CircleBorder(),
               onTap: onTrailing,
-              child: SizedBox(width: 46, height: 46, child: Icon(trailingIcon, size: 21, color: Colors.white)),
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Icon(trailingIcon, size: 20, color: trailingActive ? Colors.white : AppColors.ink),
+              ),
             ),
           ),
         ],
@@ -423,7 +416,7 @@ class UbiSectionTitle extends StatelessWidget {
           if (action != null)
             GestureDetector(
               onTap: onAction,
-              child: Text(action!, style: kText(13.5, FontWeight.w400, color: AppColors.primary)),
+              child: Text(action!, style: kText(13.5, FontWeight.w500, color: AppColors.link)),
             ),
         ],
       ),
@@ -445,13 +438,13 @@ class UbiChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: EdgeInsets.fromLTRB(13, 8, onRemove == null ? 13 : 8, 8),
+        padding: EdgeInsets.fromLTRB(14, 8, onRemove == null ? 14 : 9, 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFFF5EF) : (background ?? Colors.white),
-          borderRadius: BorderRadius.circular(10),
+          color: selected ? AppColors.primary : (background ?? Colors.white),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,
-            width: selected ? 1.5 : 1,
+            width: 1,
           ),
         ),
         child: Row(
@@ -459,14 +452,22 @@ class UbiChip extends StatelessWidget {
           children: [
             Text(
               label,
-              style: kText(13, selected ? FontWeight.w600 : FontWeight.w400, color: selected ? AppColors.primary : AppColors.ink),
+              style: kText(
+                13,
+                selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? Colors.white : AppColors.ink,
+              ),
             ),
             if (onRemove != null)
               GestureDetector(
                 onTap: onRemove,
-                child: const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Icon(Icons.close_rounded, size: 14, color: AppColors.muted),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: selected ? Colors.white : AppColors.muted,
+                  ),
                 ),
               ),
           ],
@@ -533,7 +534,9 @@ class UbiPillButton extends StatelessWidget {
   }
 }
 
-/// Thẻ sản phẩm lưới 2 cột sạch sẽ: khung #F5F5F7 bo 14, nút giỏ cam góc dưới phải, tên IN HOA đậm + giá xám.
+/// Thẻ sản phẩm lưới 2 cột chuẩn Selmate:
+/// nền trắng bo góc 16 + viền mảnh #E8ECEA, ảnh tràn kín khung 100% (BoxFit.cover, bo 14),
+/// pill góc trên trái (#164234), tim tròn trắng góc trên phải, tên 1 dòng + giá đậm + nhãn /ngày.
 class UbiProductCard extends StatelessWidget {
   final Item item;
   final VoidCallback onTap;
@@ -541,91 +544,120 @@ class UbiProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: ColoredBox(
-                color: AppColors.card,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    LayoutBuilder(
-                      builder: (_, c) {
-                        final fallback = ItemThumb(
-                          categoryName: item.categoryName,
-                          size: c.maxWidth,
-                          height: c.maxHeight,
-                          radius: 0,
-                        );
-                        if (item.imageUrl == null) return fallback;
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: CutoutImage(item.imageUrl!, background: AppColors.card, fallback: fallback),
-                          ),
-                        );
-                      },
-                    ),
-                    if (item.hasDeal)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
-                          child: Text('-${item.discountPercent}%', style: kText(11.5, FontWeight.w600, color: Colors.white)),
+    final isNew = DateTime.now().difference(item.createdAt).inDays <= 7;
+    final badgeText = item.hasDeal
+        ? '-${item.discountPercent}%'
+        : isNew
+        ? tr('Mới đăng')
+        : (conditionLabels[item.condition] ?? item.condition);
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 1.04,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ColoredBox(
+                    color: AppColors.imageBg,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        LayoutBuilder(
+                          builder: (_, c) {
+                            final fallback = ItemThumb(
+                              categoryName: item.categoryName,
+                              size: c.maxWidth,
+                              height: c.maxHeight,
+                              radius: 0,
+                            );
+                            if (item.imageUrl == null) return fallback;
+                            return CutoutImage(item.imageUrl!, background: AppColors.imageBg, fallback: fallback);
+                          },
                         ),
-                      ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: FavoriteHeart(itemId: item.id),
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              badgeText,
+                              style: kText(10.5, FontWeight.w600, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: FavoriteHeart(itemId: item.id),
+                        ),
+                      ],
                     ),
-                    Positioned(
-                      right: 9,
-                      bottom: 9,
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
-                        child: const Icon(Icons.shopping_cart_outlined, size: 19, color: Colors.white),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: kHead(14, weight: FontWeight.w500, lh: 19),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        formatVnd(item.pricePerDay),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: kHead(14.5, weight: FontWeight.w700, color: AppColors.ink),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.imageBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        tr('/ngày'),
+                        style: kText(10.5, FontWeight.w500, color: AppColors.muted),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 9),
-          Text(
-            item.name.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: kHead(14, weight: FontWeight.w600, lh: 19),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${formatVnd(item.pricePerDay)}${tr('/ngày')}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: kText(13.5, FontWeight.w400, color: AppColors.muted),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Thẻ sản phẩm lớn 1 cột chuẩn Board 2 phải ("Đồ mới đăng"):
-/// khung #F5F5F7 rộng bo 16 sạch hoàn toàn, chỉ có ảnh sản phẩm + nút túi cam góc dưới phải, tên IN HOA đậm + giá xám.
+/// Thẻ sản phẩm nổi bật 1 cột chuẩn Selmate: ảnh tràn khung 100% (BoxFit.cover).
 class UbiFeaturedProductCard extends StatelessWidget {
   final Item item;
   final VoidCallback onTap;
@@ -634,80 +666,88 @@ class UbiFeaturedProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              height: height,
-              width: double.infinity,
-              color: AppColors.card,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-                    child: item.imageUrl == null
-                        ? Center(
-                            child: Icon(ItemThumb.iconFor(item.categoryName), size: 64, color: AppColors.muted),
-                          )
-                        : ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: CutoutImage(
+    final isNew = DateTime.now().difference(item.createdAt).inDays <= 7;
+    final badgeText = item.hasDeal
+        ? '-${item.discountPercent}%'
+        : isNew
+        ? tr('Mới đăng')
+        : (conditionLabels[item.condition] ?? item.condition);
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  height: height,
+                  width: double.infinity,
+                  color: AppColors.imageBg,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      item.imageUrl == null
+                          ? Center(
+                              child: Icon(ItemThumb.iconFor(item.categoryName), size: 64, color: AppColors.muted),
+                            )
+                          : CutoutImage(
                               item.imageUrl!,
-                              background: AppColors.card,
+                              background: AppColors.imageBg,
                               fallback: Center(
                                 child: Icon(ItemThumb.iconFor(item.categoryName), size: 64, color: AppColors.muted),
                               ),
                             ),
-                          ),
-                  ),
-                  if (item.hasDeal)
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(7)),
-                        child: Text('-${item.discountPercent}%', style: kText(12, FontWeight.w600, color: Colors.white)),
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                          child: Text(badgeText, style: kText(11.5, FontWeight.w600, color: Colors.white)),
+                        ),
                       ),
-                    ),
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: FavoriteHeart(itemId: item.id),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: FavoriteHeart(itemId: item.id),
+                      ),
+                    ],
                   ),
-                  Positioned(
-                    right: 12,
-                    bottom: 12,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
-                      child: const Icon(Icons.shopping_cart_outlined, size: 20, color: Colors.white),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: kHead(15.5, weight: FontWeight.w600, lh: 21),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+                child: Row(
+                  children: [
+                    Text(formatVnd(item.pricePerDay), style: kHead(15, weight: FontWeight.w700, color: AppColors.ink)),
+                    const SizedBox(width: 4),
+                    Text(tr('/ngày'), style: kText(13, FontWeight.w400, color: AppColors.muted)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            item.name.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: kHead(16, weight: FontWeight.w600, lh: 21),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            '${formatVnd(item.pricePerDay)}${tr('/ngày')}',
-            style: kText(14, FontWeight.w400, color: AppColors.muted),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -774,29 +814,35 @@ class UbiCategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = Icon(ItemThumb.iconFor(name), size: 42, color: AppColors.primary);
     return Material(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(12),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(11, 12, 11, 11),
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SizedBox(
-                height: stacked ? 84 : 92,
-                child: imageUrl == null
-                    ? Center(child: icon)
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: CutoutImage(
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: stacked ? 96 : 104,
+                  width: double.infinity,
+                  color: AppColors.imageBg,
+                  child: imageUrl == null
+                      ? Center(child: icon)
+                      : CutoutImage(
                           imageUrl!,
-                          background: AppColors.card,
+                          background: AppColors.imageBg,
+                          cacheWidth: 400,
                           fallback: Center(child: icon),
                         ),
-                      ),
+                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -871,7 +917,13 @@ class _UbiHeroImagesState extends State<UbiHeroImages> {
       child: widget.fullBleed
           ? SizedBox.expand(
               key: ValueKey(url),
-              child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+              child: CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                memCacheWidth: 900,
+                fadeInDuration: const Duration(milliseconds: 200),
+                errorWidget: (_, _, _) => const SizedBox(),
+              ),
             )
           : CutoutImage(url, key: ValueKey(url), background: widget.background, alignment: Alignment.bottomRight),
     );
@@ -883,16 +935,29 @@ class CutoutImage extends StatelessWidget {
   final Color background;
   final Widget? fallback;
   final Alignment alignment;
-  const CutoutImage(this.url, {super.key, required this.background, this.fallback, this.alignment = Alignment.center});
+  final int? cacheWidth;
+  final BoxFit fit;
+  const CutoutImage(
+    this.url, {
+    super.key,
+    required this.background,
+    this.fallback,
+    this.alignment = Alignment.center,
+    this.cacheWidth = 480,
+    this.fit = BoxFit.cover,
+  });
 
   @override
-  Widget build(BuildContext context) => Image.network(
-    url,
-    fit: BoxFit.contain,
+  Widget build(BuildContext context) => CachedNetworkImage(
+    imageUrl: url,
+    width: double.infinity,
+    height: double.infinity,
+    fit: fit,
     alignment: alignment,
-    color: background,
-    colorBlendMode: BlendMode.multiply,
-    errorBuilder: (_, _, _) => fallback ?? const SizedBox(),
+    memCacheWidth: cacheWidth,
+    fadeInDuration: const Duration(milliseconds: 160),
+    placeholder: (_, _) => ColoredBox(color: background),
+    errorWidget: (_, _, _) => fallback ?? const SizedBox(),
   );
 }
 

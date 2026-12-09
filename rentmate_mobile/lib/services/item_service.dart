@@ -20,11 +20,31 @@ class Category {
     : id = j['categoryId'] as int,
       name = (j['categoryName'] ?? '') as String,
       parentId = j['parentCategoryId'] as int?,
-      imageUrl = j['imageUrl'] == null ? null : imageFullUrl(j['imageUrl'] as String);
+      imageUrl = j['imageUrl'] == null ? null : imageFullUrl(j['imageUrl'] as String, maxWidth: 400);
 }
 
 /// Api trả đường dẫn tương đối (/uploads/items/...), ghép với địa chỉ Api để hiển thị.
-String imageFullUrl(String path) => path.startsWith('http') ? path : '$apiBaseUrl$path';
+/// Ảnh từ Cloudinary được tự động chèn tham số WebP + nén tự động + giới hạn chiều rộng
+/// và tải qua proxy cache của API (`/api/media/proxy`) để hiển thị tức thì (không bị nghẽn mạng máy ảo)
+/// đồng thời tự chuyển đổi định dạng .avif sang WebP cho Flutter.
+String imageFullUrl(String path, {int? maxWidth}) {
+  final full = path.startsWith('http') ? path : '$apiBaseUrl$path';
+  final optimized = optimizeCloudinaryUrl(full, maxWidth: maxWidth);
+  if (optimized.startsWith('https://res.cloudinary.com/') || optimized.startsWith('https://img.vietqr.io/')) {
+    return '$apiBaseUrl/api/media/proxy?url=${Uri.encodeComponent(optimized)}';
+  }
+  return optimized;
+}
+
+String optimizeCloudinaryUrl(String url, {int? maxWidth}) {
+  const marker = '/image/upload/';
+  if (!url.contains('res.cloudinary.com') || !url.contains(marker)) return url;
+  final idx = url.indexOf(marker) + marker.length;
+  final rest = url.substring(idx);
+  if (rest.startsWith('f_') || rest.startsWith('q_') || rest.startsWith('w_')) return url;
+  final width = maxWidth != null ? ',w_$maxWidth,c_limit' : '';
+  return '${url.substring(0, idx)}f_webp,q_auto$width/$rest';
+}
 
 /// Số ảnh tối đa mỗi món đồ, theo cài đặt hệ thống (AdminSite > Cài đặt hệ thống).
 int get maxItemImages => AppConfig.maxItemImages;
@@ -36,7 +56,7 @@ class ItemImage {
 
   ItemImage.fromJson(Map<String, dynamic> j)
     : id = j['imageId'] as int,
-      url = imageFullUrl(j['imageUrl'] as String),
+      url = imageFullUrl(j['imageUrl'] as String, maxWidth: 1000),
       isPrimary = (j['isPrimary'] ?? false) as bool;
 }
 
@@ -45,6 +65,8 @@ class Item {
   final String name;
   final String? brand;
   final String description;
+  final String? knownDefects;
+  final bool requireVerifiedRenter;
   final num pricePerDay;
   final num depositAmount;
   final String condition;
@@ -69,6 +91,8 @@ class Item {
       name = (j['itemName'] ?? '') as String,
       brand = j['brand'] as String?,
       description = (j['description'] ?? '') as String,
+      knownDefects = (j['knownDefects'] as String?)?.trim().isEmpty == true ? null : j['knownDefects'] as String?,
+      requireVerifiedRenter = (j['requireVerifiedRenter'] ?? false) as bool,
       pricePerDay = (j['pricePerDay'] ?? 0) as num,
       depositAmount = (j['depositAmount'] ?? 0) as num,
       condition = (j['condition'] ?? '') as String,
@@ -82,10 +106,10 @@ class Item {
       categoryName = (j['categoryName'] ?? '') as String,
       ownerId = (j['ownerId'] ?? '') as String,
       ownerName = (j['ownerName'] ?? '') as String,
-      ownerAvatarUrl = j['ownerAvatarUrl'] == null ? null : imageFullUrl(j['ownerAvatarUrl'] as String),
+      ownerAvatarUrl = j['ownerAvatarUrl'] == null ? null : imageFullUrl(j['ownerAvatarUrl'] as String, maxWidth: 200),
       createdAt = DateTime.parse(j['createdAt'] as String),
       rentCount = (j['rentCount'] ?? 0) as int,
-      imageUrl = j['imageUrl'] == null ? null : imageFullUrl(j['imageUrl'] as String),
+      imageUrl = j['imageUrl'] == null ? null : imageFullUrl(j['imageUrl'] as String, maxWidth: 600),
       images = ((j['images'] ?? []) as List).map((e) => ItemImage.fromJson(e as Map<String, dynamic>)).toList();
 }
 
@@ -167,6 +191,8 @@ class ItemService {
     required String name,
     String? brand,
     required String description,
+    String? knownDefects,
+    bool requireVerifiedRenter = false,
     required num pricePerDay,
     required num depositAmount,
     required int categoryId,
@@ -180,6 +206,8 @@ class ItemService {
       'itemName': name,
       'brand': brand,
       'description': description,
+      'knownDefects': knownDefects,
+      'requireVerifiedRenter': requireVerifiedRenter,
       'pricePerDay': pricePerDay,
       'depositAmount': depositAmount,
       'categoryId': categoryId,

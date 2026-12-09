@@ -5,6 +5,8 @@ namespace RentMate.Service.Interfaces
 {
     public interface IAuthService
     {
+        Task SendRegisterCodeAsync(SendRegisterCodeDto dto);
+
         Task RegisterAsync(RegisterDto dto);
 
         // allowedRoles = null: mọi role đều được đăng nhập (API cho khách).
@@ -23,6 +25,9 @@ namespace RentMate.Service.Interfaces
 
         // Trả về đường dẫn ảnh đại diện cũ để xóa file
         Task<string?> UpdateAvatarAsync(string userId, string avatarUrl, string ipAddress);
+
+        // Khách gửi số CCCD + ảnh mặt trước/sau để chờ quản trị duyệt; trả về (oldFrontUrl, oldBackUrl) để dọn file cũ
+        Task<(string? OldFrontUrl, string? OldBackUrl)> SubmitIdentityAsync(string userId, string citizenIdNumber, string frontUrl, string backUrl, string ipAddress);
 
         Task<PublicProfileDto?> GetPublicProfileAsync(string userId);
 

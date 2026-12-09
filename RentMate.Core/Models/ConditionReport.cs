@@ -26,6 +26,10 @@ namespace RentMate.Core.Models
         // AI thấy đồ trong ảnh khác món đã đăng / đã giao
         public bool? AiSameItem { get; set; }
 
+        // Cờ nghi tráo / giao sai đồ: khi người nhận (RenterReceived / AfterRental) chụp mà AI báo !SameItem,
+        // vẫn cho lưu biên bản làm bằng chứng và tự động chuyển đơn sang Disputed để Admin phân xử.
+        public bool SuspectedSwap { get; set; }
+
         public decimal? AiSuggestedDeduction { get; set; }
 
         public DateTime? AiAnalyzedAt { get; set; }

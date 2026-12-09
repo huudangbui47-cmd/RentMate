@@ -5,6 +5,7 @@ import '../services/config_service.dart';
 import '../services/item_service.dart';
 import '../theme.dart';
 import '../widgets/kit.dart';
+import '../widgets/policy_sheet.dart';
 
 /// Chọn ngày nhận – ngày trả, theo khung "Select Date" (Figma 1:8246).
 /// RentMate thuê theo ngày nên bỏ 2 thanh kéo giờ của mẫu, thay bằng dòng tóm tắt số ngày và tiền thuê.
@@ -37,11 +38,15 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
   late DateTime _month = DateTime((_start ?? _today).year, (_start ?? _today).month);
   List<DateTimeRange> _bookedRanges = const [];
   bool _loadingBooked = false;
+  bool _submitted = false;
   String? _bookedError;
 
   @override
   void initState() {
     super.initState();
+    AppConfig.load().whenComplete(() {
+      if (mounted) setState(() {});
+    });
     if (widget.itemId != null) {
       _loadBookedDates();
     }
@@ -125,7 +130,16 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
     final cells = [for (var i = 0; i < rows * 7; i++) DateTime(firstCell.year, firstCell.month, firstCell.day + i)];
 
     return Scaffold(
-      appBar: RcAppBar(title: Text(tr('Chọn ngày thuê'))),
+      appBar: RcAppBar(
+        title: Text(tr('Chọn ngày thuê')),
+        actions: [
+          IconButton(
+            tooltip: tr('Quy định cho thuê'),
+            icon: const Icon(Icons.gavel_rounded, size: 22),
+            onPressed: () => showRentalPolicySheet(context, initialTab: 1),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // Ngày nhận / ngày trả theo phong cách Carvo: ô trắng bo 10 viền mảnh, ô đang chọn viền cam
@@ -206,13 +220,13 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                   : ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 children: [
-                  // Ô tháng trắng bo 10: mũi tên hai bên, tên tháng ở giữa
+                  // Ô tháng trắng bo 14: mũi tên hai bên, tên tháng ở giữa
                   Container(
-                    height: 44,
+                    height: 46,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
@@ -263,12 +277,12 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Thanh đáy trắng bo góc trên 20 + bóng mềm: tóm tắt + nút Lưu cam
+          // Thanh đáy trắng bo góc trên 24 + viền mảnh: tóm tắt + nút Lưu xanh rừng
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              boxShadow: [BoxShadow(color: Color(0x0E000000), blurRadius: 16, offset: Offset(0, -3))],
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: AppColors.border)),
             ),
             padding: EdgeInsets.fromLTRB(pagePadding, 14, pagePadding, 12 + MediaQuery.of(context).padding.bottom),
             child: Column(
@@ -293,14 +307,36 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
                     ],
                   ),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => showRentalPolicySheet(context, initialTab: 1),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.gavel_rounded, size: 15, color: AppColors.link),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          tr('Xem quy định test lỗi ẩn {0}h, trả sớm & phạt trễ', [AppConfig.inspectionWindowHours]),
+                          style: kText(12.5, FontWeight.w500, color: AppColors.link),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: KitButton(
                     tr('Lưu'),
-                    onPressed: _start == null || _loadingBooked || _bookedError != null
+                    onPressed: _start == null || _loadingBooked || _bookedError != null || _submitted
                         ? null
-                        : () => Navigator.pop(context, DateTimeRange(start: _start!, end: _end ?? _start!)),
+                        : () {
+                            if (_submitted) return;
+                            _submitted = true;
+                            Navigator.pop(context, DateTimeRange(start: _start!, end: _end ?? _start!));
+                          },
                   ),
                 ),
               ],
@@ -313,15 +349,15 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
 
   static String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-  // Khung trắng bo 10: icon lịch + ngày. Ô đang chờ chọn có viền cam #FF5C00.
+  // Khung trắng bo 14: icon lịch + ngày. Ô đang chờ chọn có viền xanh rừng #164234.
   Widget _edge(DateTime? d, {required bool active}) {
     return Container(
-      height: 46,
+      height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: active ? AppColors.primary : AppColors.border, width: active ? 1.4 : 1),
+        color: active ? AppColors.background : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: active ? AppColors.primary : AppColors.border, width: active ? 1.5 : 1),
       ),
       child: Row(
         children: [
@@ -344,7 +380,7 @@ class _SelectDateScreenState extends State<SelectDateScreen> {
     if (!on) return const SizedBox();
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.tint,
+        color: AppColors.accentSoft,
         borderRadius: BorderRadius.horizontal(
           left: left ? const Radius.circular(24) : Radius.zero,
           right: right ? const Radius.circular(24) : Radius.zero,

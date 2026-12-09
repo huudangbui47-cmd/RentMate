@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -41,7 +42,7 @@ void showImageViewer(BuildContext context, String url) {
         appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
         body: InteractiveViewer(
           maxScale: 4,
-          child: Center(child: Image.network(url, fit: BoxFit.contain)),
+          child: Center(child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain)),
         ),
       ),
     ),
@@ -61,7 +62,7 @@ class UserAvatar extends StatelessWidget {
       radius: radius,
       backgroundColor: AppColors.tint,
       foregroundColor: AppColors.primary,
-      backgroundImage: url == null ? null : NetworkImage(url!),
+      backgroundImage: url == null ? null : CachedNetworkImageProvider(url!),
       child: url != null
           ? null
           : Text(
@@ -254,6 +255,18 @@ String? passwordError(String? v) {
   if (!RegExp(r'[a-z]').hasMatch(v)) return tr('Cần ít nhất 1 chữ thường');
   if (!RegExp(r'\d').hasMatch(v)) return tr('Cần ít nhất 1 chữ số');
   if (!RegExp(r'[^A-Za-z0-9]').hasMatch(v)) return tr('Cần ít nhất 1 ký tự đặc biệt (vd. @ # !)');
+  return null;
+}
+
+String? emailError(String? v) {
+  final value = (v ?? '').trim();
+  if (value.isEmpty) return tr('Vui lòng nhập email');
+  final valid =
+      RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$').hasMatch(value) &&
+      !value.contains('..') &&
+      !value.startsWith('.') &&
+      !value.split('@')[0].endsWith('.');
+  if (!valid) return tr('Email không đúng định dạng (vd. ten@gmail.com)');
   return null;
 }
 
@@ -903,7 +916,10 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: const Color(0xFFF3F3F5), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -913,7 +929,14 @@ class StatusBadge extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(text, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w400, fontSize: 12)),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w500, fontSize: 12),
+            ),
+          ),
         ],
       ),
     );
@@ -971,16 +994,16 @@ class ItemThumb extends StatelessWidget {
       child: Container(
         width: size,
         height: height ?? size,
-        color: AppColors.card,
-        padding: const EdgeInsets.all(6),
-        child: Image.network(
-          imageUrl!,
-          fit: BoxFit.contain,
-          color: AppColors.card,
-          colorBlendMode: BlendMode.multiply,
-          cacheWidth: size.isFinite && size < 400 ? (size * 3).round() : null,
-          errorBuilder: (_, _, _) => _placeholder(),
-          loadingBuilder: (_, child, progress) => progress == null ? child : _placeholder(),
+        color: AppColors.imageBg,
+        child: CachedNetworkImage(
+          imageUrl: imageUrl!,
+          width: size,
+          height: height ?? size,
+          fit: BoxFit.cover,
+          memCacheWidth: size.isFinite && size < 400 ? (size * 3).round() : null,
+          fadeInDuration: const Duration(milliseconds: 150),
+          errorWidget: (_, _, _) => _placeholder(),
+          placeholder: (_, _) => _placeholder(),
         ),
       ),
     );
@@ -992,8 +1015,8 @@ class ItemThumb extends StatelessWidget {
     return Container(
       width: size,
       height: h,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), color: AppColors.card),
-      child: Icon(iconFor(categoryName), color: const Color(0xFFA3A8B0), size: iconSize.isFinite ? iconSize : 40),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), color: AppColors.imageBg),
+      child: Icon(iconFor(categoryName), color: AppColors.muted, size: iconSize.isFinite ? iconSize : 40),
     );
   }
 }

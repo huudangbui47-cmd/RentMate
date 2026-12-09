@@ -40,8 +40,11 @@ class _DepositScreenState extends State<DepositScreen> {
 
   // Nạp qua VNPay: thanh toán xong tiền vào ví ngay, không cần admin duyệt
   Future<void> _submitVnPay() async {
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+    });
     try {
       final payment = await PaymentService().createVnPay(amount: parseMoney(_amount.text)!);
       if (!mounted) return;
@@ -65,8 +68,11 @@ class _DepositScreenState extends State<DepositScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+    });
     try {
       final deposit = await WalletService().createDeposit(parseMoney(_amount.text)!);
       if (!mounted) return;
@@ -193,36 +199,47 @@ class _DepositScreenState extends State<DepositScreen> {
 
   Widget _method(bool vnPay, IconData icon, String title, String subtitle, {required bool enabled}) {
     final selected = (_vnPay && _chooseVnPay) == vnPay;
-    return InkWell(
-      onTap: !enabled || _busy
-          ? null
-          : () => setState(() {
-              _chooseVnPay = vnPay;
-            }),
-      child: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              IconCircle(icon, size: 48),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontSize: 16)),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                  ],
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected ? AppColors.tint : AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: selected ? AppColors.primary : AppColors.border, width: selected ? 1.4 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: !enabled || _busy
+              ? null
+              : () => setState(() {
+                  _chooseVnPay = vnPay;
+                }),
+          child: Opacity(
+            opacity: enabled ? 1 : 0.45,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  RcIconCircle(icon, size: 42, color: selected ? AppColors.primary : AppColors.ink),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: kText(15, selected ? FontWeight.w600 : FontWeight.w500)),
+                        const SizedBox(height: 2),
+                        Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                    color: selected ? AppColors.primary : AppColors.border,
+                    size: 22,
+                  ),
+                ],
               ),
-              Icon(
-                selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                color: selected ? AppColors.primary : AppColors.border,
-                size: 26,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -279,7 +296,7 @@ class _DepositInfoScreenState extends State<DepositInfoScreen> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+            padding: const EdgeInsets.fromLTRB(pagePadding, 12, pagePadding, 16),
             children: [
               RcCard(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
@@ -295,7 +312,7 @@ class _DepositInfoScreenState extends State<DepositInfoScreen> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(12),
                               child: Image.network(
-                                d.qrImageUrl!,
+                                imageFullUrl(d.qrImageUrl!),
                                 height: 260,
                                 errorBuilder: (_, _, _) => Padding(
                                   padding: const EdgeInsets.all(24),

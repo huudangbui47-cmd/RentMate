@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RentMate.Api.Infrastructure.Storage;
 using RentMate.Service.DTOs.Rentals;
 using RentMate.Service.DTOs.Shipping;
 using RentMate.Service.Interfaces;
@@ -13,11 +14,14 @@ namespace RentMate.Api.Controllers
     public class RentalsController : ControllerBase
     {
         private readonly IRentalService _rentalService;
+        private readonly IFileStorageService _fileStorageService;
 
         public RentalsController(
-            IRentalService rentalService)
+            IRentalService rentalService,
+            IFileStorageService fileStorageService)
         {
             _rentalService = rentalService;
+            _fileStorageService = fileStorageService;
         }
 
         // POST api/rentals
@@ -125,6 +129,70 @@ namespace RentMate.Api.Controllers
                 () => _rentalService.CreateShipmentAsync(id, GetUserId(), dto.WeightGram));
         }
 
+        // PUT api/rentals/1/switch-return-ghn  (người thuê chuyển chiều trả của đơn Meetup sang GHN)
+        [HttpPut("{id}/switch-return-ghn")]
+        public async Task<IActionResult> SwitchReturnToGhn(int id)
+        {
+            return await ExecuteAction(
+                () => _rentalService.SwitchReturnToGhnAsync(id, GetUserId()));
+        }
+
+        // POST api/rentals/1/return-shipment  body: { weightGram, switchToGhn, fromAddress }
+        [HttpPost("{id}/return-shipment")]
+        public async Task<IActionResult> CreateReturnShipment(int id, CreateReturnShipmentDto dto)
+        {
+            return await ExecuteAction(
+                () => _rentalService.CreateReturnShipmentAsync(id, GetUserId(), dto));
+        }
+
+        // PUT api/rentals/1/confirm-return-received  (chủ đồ xác nhận đã nhận lại đồ)
+        [HttpPut("{id}/confirm-return-received")]
+        public async Task<IActionResult> ConfirmReturnReceived(int id)
+        {
+            return await ExecuteAction(
+                () => _rentalService.ConfirmReturnReceivedAsync(id, GetUserId()));
+        }
+
+        // PUT api/rentals/1/report-not-returned  body (tùy chọn): { reason }
+        [HttpPut("{id}/report-not-returned")]
+        public async Task<IActionResult> ReportReturnNotReceived(int id, [FromBody] CancelRentalDto? dto)
+        {
+            return await ExecuteAction(
+                () => _rentalService.ReportReturnNotReceivedAsync(id, GetUserId(), dto?.Reason));
+        }
+
+        // POST api/rentals/1/extend  body: { newEndDate }  (người thuê xin gia hạn, tạm trừ ví vào Escrow)
+        [HttpPost("{id}/extend")]
+        public async Task<IActionResult> RequestExtension(int id, ExtendRentalDto dto)
+        {
+            return await ExecuteAction(
+                () => _rentalService.RequestExtensionAsync(id, GetUserId(), dto.NewEndDate));
+        }
+
+        // PUT api/rentals/1/extend/approve  (chủ đồ đồng ý gia hạn)
+        [HttpPut("{id}/extend/approve")]
+        public async Task<IActionResult> ApproveExtension(int id)
+        {
+            return await ExecuteAction(
+                () => _rentalService.ApproveExtensionAsync(id, GetUserId()));
+        }
+
+        // PUT api/rentals/1/extend/reject  (chủ đồ từ chối hoặc người thuê hủy yêu cầu gia hạn → hoàn 100%)
+        [HttpPut("{id}/extend/reject")]
+        public async Task<IActionResult> RejectExtension(int id)
+        {
+            return await ExecuteAction(
+                () => _rentalService.RejectExtensionAsync(id, GetUserId()));
+        }
+
+        // PUT api/rentals/1/cancel-owner-delayed  (người thuê hủy do chủ đồ chậm giao quá 24h sau StartDate)
+        [HttpPut("{id}/cancel-owner-delayed")]
+        public async Task<IActionResult> CancelOwnerDelayed(int id)
+        {
+            return await ExecuteAction(
+                () => _rentalService.CancelOwnerDelayedAsync(id, GetUserId()));
+        }
+
         // GET api/rentals/1/shipping  (dòng thời gian giao nhận)
         [HttpGet("{id}/shipping")]
         public async Task<IActionResult> GetShipping(int id)
@@ -189,6 +257,126 @@ namespace RentMate.Api.Controllers
         {
             return await ExecuteAction(
                 () => _rentalService.DisputeAsync(id, GetUserId(), dto.Reason));
+        }
+
+        // POST api/rentals/1/reject-delivery  (multipart: reason, files [tùy chọn nếu đã chụp biên bản RenterReceived])
+        // Người thuê từ chối nhận hàng vì giao sai món / hư hỏng sẵn → chuyển Disputed để Admin xác minh & hoàn 100%
+        [HttpPost("{id}/reject-delivery")]
+        [RequestSizeLimit(15 * 1024 * 1024)]
+        public async Task<IActionResult> RejectDelivery(
+            int id,
+            [FromForm] string reason,
+            [FromForm] List<IFormFile>? files)
+        {
+            return await ExecuteEvidenceDisputeAsync(
+                files,
+                urls => _rentalService.RejectDeliveryAsync(id, GetUserId(), reason, urls));
+        }
+
+        // POST api/rentals/1/report-hidden-defect  (multipart: reason, files [bắt buộc >= 1 ảnh])
+        // Người thuê báo lỗi ẩn bên trong trong khung giờ vàng (InspectionWindowHours giờ đầu sau khi nhận)
+        [HttpPost("{id}/report-hidden-defect")]
+        [RequestSizeLimit(15 * 1024 * 1024)]
+        public async Task<IActionResult> ReportHiddenDefect(
+            int id,
+            [FromForm] string reason,
+            [FromForm] List<IFormFile>? files)
+        {
+            if (files == null || files.Count == 0)
+                return BadRequest("Vui lòng chụp ít nhất 1 ảnh bằng chứng thể hiện lỗi ẩn bên trong món đồ.");
+
+            return await ExecuteEvidenceDisputeAsync(
+                files,
+                urls => _rentalService.ReportHiddenDefectAsync(id, GetUserId(), reason, urls));
+        }
+
+        private async Task<IActionResult> ExecuteEvidenceDisputeAsync(
+            List<IFormFile>? files,
+            Func<List<string>, Task<bool>> action)
+        {
+            var fileList = files ?? new List<IFormFile>();
+
+            if (fileList.Count > 6)
+                return BadRequest("Tối đa 6 ảnh bằng chứng cho mỗi yêu cầu.");
+
+            foreach (var file in fileList)
+            {
+                string? imageError = _fileStorageService.ValidateImage(file);
+                if (imageError != null)
+                    return BadRequest($"{file.FileName}: {imageError}");
+            }
+
+            var savedUrls = new List<string>();
+
+            try
+            {
+                foreach (var file in fileList)
+                {
+                    savedUrls.Add(await _fileStorageService.SaveAsync(file, "uploads/disputes"));
+                }
+
+                bool ok = await action(savedUrls);
+                if (!ok)
+                {
+                    DeleteFiles(savedUrls);
+                    return NotFound();
+                }
+
+                return NoContent();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                DeleteFiles(savedUrls);
+                return Forbid();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                DeleteFiles(savedUrls);
+                return BadRequest(ex.Message);
+            }
+        }
+
+        private void DeleteFiles(IEnumerable<string> urls)
+        {
+            foreach (var url in urls)
+                _fileStorageService.Delete(url);
+        }
+
+        // GET api/rentals/1/messages  (lịch sử chat trong đơn thuê giữa chủ đồ & người thuê)
+        [HttpGet("{id}/messages")]
+        public async Task<IActionResult> GetMessages(int id)
+        {
+            try
+            {
+                return Ok(await _rentalService.GetMessagesAsync(id, GetUserId()));
+            }
+            catch (ArgumentException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+        }
+
+        // POST api/rentals/1/messages  body: { content }
+        [HttpPost("{id}/messages")]
+        public async Task<IActionResult> SendMessage(int id, SendChatMessageDto dto)
+        {
+            try
+            {
+                var msg = await _rentalService.SendMessageAsync(id, GetUserId(), dto.Content);
+                return Ok(msg);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
         }
 
         private string GetUserId()

@@ -20,6 +20,27 @@ namespace RentMate.Api.Controllers
             _jwtTokenService = jwtTokenService;
         }
 
+        // POST: api/auth/send-register-code -> gửi mã OTP 6 số xác thực email trước khi tạo tài khoản
+        [AllowAnonymous]
+        [HttpPost("send-register-code")]
+        public async Task<IActionResult> SendRegisterCode(SendRegisterCodeDto dto)
+        {
+            try
+            {
+                await _authService.SendRegisterCodeAsync(dto);
+
+                return Ok(new { message = "Mã xác nhận 6 số đã được gửi tới email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Spam)." });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         // POST: api/auth/register
         [AllowAnonymous]
         [HttpPost("register")]

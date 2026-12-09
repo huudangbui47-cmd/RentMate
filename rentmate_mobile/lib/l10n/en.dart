@@ -834,6 +834,286 @@ const en = <String, String>{
   'Chụp ảnh đối chiếu trước và sau thuê, có AI hỗ trợ kiểm tra.': 'Verify item condition before and after renting with AI checks.',
   'Thuê tiết kiệm, cho thuê sinh lời': 'Rent For Less, Earn From Idle Gear',
   'Trải nghiệm đồ xịn chỉ trong vài ngày hoặc kiếm thêm từ đồ ít dùng.': 'Use great gear only when you need it or earn from items you own.',
+  // Đợt 1 nâng cấp nghiệp vụ an toàn (Quy định động, Khuyết điểm, eKYC CCCD, Nợ bồi thường, Chống giao dịch ngoài luồng)
+  'An toàn giao dịch: Tuyệt đối không chuyển tiền mặt hoặc giao dịch ngoài RentMate để luôn được bảo vệ tiền cọc.':
+      'Transaction safety: Never transfer cash or deal outside RentMate so your deposit stays protected.',
+  'Ảnh chưa rõ thông tin': 'Photo is not clear enough',
+  'Ảnh mặt sau CCCD': 'Back of Citizen ID',
+  'Ảnh mặt trước CCCD': 'Front of Citizen ID',
+  'Bạn cần nạp thêm ít nhất {0} để thanh toán khoản nợ bồi thường {1}.':
+      'You need to top up at least {0} to pay the compensation debt of {1}.',
+  'Bạn đang có nợ bồi thường {0}': 'You have an unpaid compensation debt of {0}',
+  'Chủ đồ cam kết đồ hoạt động tốt 100%, không ghi nhận lỗi ẩn.':
+      'Owner confirms the item works 100% with no known hidden defects.',
+  'Chủ đồ yêu cầu người thuê đã xác thực CCCD mới có thể gửi yêu cầu thuê món đồ này.':
+      'The owner requires a verified Citizen ID (CCCD) to rent this item.',
+  'Chưa cập nhật số điện thoại': 'Phone number not updated',
+  'Chưa xác thực': 'Unverified',
+  'Chụp / chọn mặt sau CCCD': 'Capture / pick back of ID',
+  'Chụp / chọn mặt trước CCCD': 'Capture / pick front of ID',
+  'Chụp rõ 4 góc, không bị chói sáng': 'Show all 4 corners clearly with no glare',
+  'Đã gửi hồ sơ CCCD. Quản trị viên sẽ duyệt trong thời gian sớm nhất.':
+      'ID verification submitted. Our admin will review it shortly.',
+  'Đã hiểu': 'Got it',
+  'Đã sao chép số điện thoại': 'Phone number copied',
+  'Đã thanh toán toàn bộ nợ bồi thường': 'Compensation debt fully paid',
+  'Đã xác thực': 'Verified',
+  'Duyệt trong {0}h': 'Approve in {0}h',
+  'Gửi duyệt CCCD': 'Submit ID for verification',
+  'Gửi lại hồ sơ CCCD': 'Resubmit ID verification',
+  'Hiện trạng & Khuyết điểm có sẵn': 'Condition & Known Defects',
+  'Hồ sơ CCCD bị từ chối: {0}. Vui lòng chụp lại rõ nét và gửi lại.':
+      'ID verification rejected: {0}. Please retake clear photos and resubmit.',
+  'Hồ sơ CCCD của bạn đang chờ quản trị viên xét duyệt. Bạn sẽ nhận được thông báo ngay khi có kết quả.':
+      'Your ID verification is under admin review. You will be notified once completed.',
+  'Khai báo rõ lỗi sẵn có để tránh tranh chấp bồi thường khi nhận lại đồ.':
+      'Clearly declare existing flaws to avoid damage disputes upon return.',
+  'Khoản nợ bồi thường chưa thanh toán': 'Unpaid compensation debt',
+  'Khuyên bật cho đồ giá trị cao để tăng an toàn giao dịch.':
+      'Recommended for high-value items to increase transaction safety.',
+  'Khuyết điểm / Hiện trạng có sẵn (không bắt buộc)': 'Known defects / existing condition (optional)',
+  'Liên hệ & An toàn giao dịch': 'Contact & Transaction Safety',
+  'Người thuê': 'Renter',
+  'Nhấn để mở Ví RentMate và thanh toán, mở khóa thuê đồ & rút tiền.':
+      'Tap to open RentMate Wallet and pay to unlock renting & withdrawals.',
+  'Nợ bồi thường chưa trả': 'Unpaid compensation debt',
+  'Phạt trễ {0}%/ngày': 'Late fee {0}%/day',
+  'Quy định bồi thường': 'Compensation policy',
+  'Quy định cho thuê': 'Rental policies',
+  'Quy định cho thuê & Bảo vệ cọc': 'Rental Policies & Deposit Protection',
+  'Quy định cho thuê RentMate': 'RentMate Rental Policies',
+  'Sao chép': 'Copy',
+  'SĐT của hai bên được ẩn để chống giao dịch ngoài luồng và tự mở khóa sau khi thanh toán vào Ví tạm giữ RentMate.':
+      'Phone numbers are hidden to prevent off-platform deals and unlock automatically once paid into RentMate Escrow.',
+  'SĐT tạm ẩn cho đến khi thanh toán': 'Phone hidden until payment',
+  'Số CCCD (12 chữ số)': 'Citizen ID number (12 digits)',
+  'Số CCCD phải gồm đúng 12 chữ số': 'Citizen ID number must be exactly 12 digits',
+  'Tài khoản đã xác thực CCCD thành công. Bạn có thể đặt thuê mọi món đồ giá trị cao trên RentMate.':
+      'Your Citizen ID is verified. You can rent all high-value items on RentMate.',
+  'Tài khoản đang tạm khóa đặt thuê mới và rút tiền cho đến khi thanh toán đủ khoản nợ này.':
+      'New rentals and withdrawals are temporarily paused until this debt is settled.',
+  'Test lỗi ẩn {0}h': '{0}h inspection window',
+  'Test lỗi ẩn {0}h · Phạt trễ {1}% · Hoàn trả sớm {2}%':
+      '{0}h inspection · {1}% late fee · {2}% early return refund',
+  'Thanh toán nợ bồi thường': 'Pay compensation debt',
+  'Thanh toán nợ bồi thường?': 'Pay compensation debt?',
+  'Thông tin CCCD': 'Citizen ID information',
+  'Thông tin CCCD được bảo mật, chỉ dùng để xác minh tài khoản khi thuê các món đồ giá trị cao và giải quyết tranh chấp nếu có.':
+      'Your ID information is kept confidential and used only to verify high-value rentals and resolve disputes.',
+  'Trả sớm hoàn {0}%': 'Early return {0}% refund',
+  'Trừ {0} từ số dư khả dụng trong ví để tất toán nợ bồi thường vượt cọc. Sau khi thanh toán, bạn có thể tiếp tục thuê đồ và rút tiền bình thường.':
+      'Deduct {0} from your available wallet balance to settle the excess compensation debt. You can resume renting and withdrawing immediately after.',
+  'Vd. Vết xước nhỏ cạnh máy, pin còn 85%... Để trống nghĩa là cam kết hoạt động tốt 100%.':
+      'E.g. Minor edge scratch, battery at 85%... Leave blank to confirm 100% working condition.',
+  'Vui lòng chụp hoặc chọn đủ ảnh mặt trước và mặt sau CCCD':
+      'Please capture or select both front and back photos of your Citizen ID',
+  'Xác thực CCCD giúp tăng độ tin cậy và cho phép bạn thuê các món đồ giá trị cao có yêu cầu xác minh danh tính.':
+      'Verifying your Citizen ID builds trust and unlocks renting high-value items requiring identity verification.',
+  'Xác thực danh tính (CCCD)': 'Identity Verification (CCCD)',
+  'Xem khung bồi thường & miễn trừ hao mòn tự nhiên': 'View compensation framework & wear-and-tear exclusions',
+  'Xem quy định test lỗi ẩn {0}h, trả sớm & phạt trễ': 'View {0}h inspection, early return & late fee policies',
+  'Yêu cầu người thuê xác thực CCCD': 'Require renter ID verification (CCCD)',
+  'Yêu cầu xác thực CCCD': 'ID Verification Required',
+  // Đợt 2 nâng cấp Biên bản (2/4 bước, Camera-only, chống tráo AI, Từ chối nhận hàng & Khung giờ vàng báo lỗi ẩn)
+  '{0}Khi nhận: vào "Biên bản" chụp ảnh trực tiếp bằng Camera, đúng đồ thì bấm "Đã nhận đồ"; giao sai hoặc hư hỏng sẵn thì bấm "Từ chối nhận hàng" để Admin xác minh hoàn 100%.':
+      '{0}On pickup: open "Reports" to take live Camera photos. If it matches, tap "Received"; if wrong or pre-damaged, tap "Reject delivery" for Admin verification & 100% refund.',
+  '⚠ Cảnh báo nghi tráo / giao sai đồ · Biên bản đã lưu làm bằng chứng và đơn đã khóa tiền tạm giữ chờ Admin phân xử.':
+      '⚠ Suspected item swap / mismatch · Report saved as evidence and Escrow funds are frozen for Admin adjudication.',
+  '• Chụp rõ số Serial, tem ốc và đầy đủ phụ kiện (nếu có) để chống tráo linh kiện.':
+      '• Clearly capture Serial number, warranty/screw seals, and all accessories (if any) to prevent parts swapping.',
+  '• Chụp trực tiếp tại hiện trường (chặn lấy ảnh cũ từ Thư viện).':
+      '• Capture live on-site photos only (gallery uploads are disabled).',
+  '• Nên chụp ít nhất 1 ảnh thiết bị đang bật sáng màn hình / lên nguồn.':
+      '• Take at least 1 photo with the device powered on / screen lit up.',
+  'Ảnh bằng chứng Camera (bắt buộc)': 'Live Camera evidence photos (required)',
+  'Ảnh bằng chứng Camera (tùy chọn)': 'Live Camera evidence photos (optional)',
+  'Ảnh chụp trực tiếp': 'Live Camera photos',
+  'Bấm để chụp ảnh bằng Camera': 'Tap to capture with Camera',
+  'Bạn có {0} giờ đầu để kiểm tra chức năng bên trong':
+      'You have the first {0} hours to inspect internal functions',
+  'Bạn đã chụp biên bản lúc nhận. Ghi rõ lý do giao sai món hoặc hư hỏng sẵn (có thể chụp thêm ảnh bằng Camera) để chuyển Admin xác minh và hoàn 100% tiền.':
+      'You already submitted the pickup report. Describe the wrong item or pre-existing damage (optional extra Camera photos) so Admin can verify & refund 100%.',
+  'Bạn đang thuê, hạn trả {0}. Khi gửi trả GHN, vào "Biên bản" chụp ảnh đóng gói trả trước rồi bấm "Đã trả đồ".{1}{2}':
+      'Currently renting, return by {0}. For GHN return, open "Reports" to take packing photos before tapping "Returned".{1}{2}',
+  'Báo lỗi ẩn trong khung giờ vàng': 'Hidden defect reported in inspection window',
+  'Báo lỗi ẩn từ trước': 'Report pre-existing hidden defect',
+  'Cảnh báo nghi tráo / giao sai đồ': 'Suspected item swap / mismatch alert',
+  'Chỉ nhận ảnh chụp trực tiếp, không chọn từ thư viện': 'Live Camera capture only, gallery disabled',
+  'Chờ người thuê thanh toán (trong {0} giờ).': 'Waiting for renter payment (within {0} hours).',
+  'Chờ người thuê thanh toán (trong {0} giờ). Bạn có thể chụp biên bản lúc giao GHN trước.':
+      'Waiting for renter payment (within {0} hours). You may take the GHN handover report in advance.',
+  'Chủ đồ chụp lúc giao (GHN)': 'Owner handover report (GHN)',
+  'Chụp bằng chứng trực tiếp bằng Camera (màn hình báo lỗi, pin sập nguồn, liệt nút...) và mô tả rõ lỗi bên trong. Đơn sẽ đóng băng giao dịch để bảo vệ bạn khỏi bị vu khống lúc trả đồ.':
+      'Take live Camera proof (error screen, sudden shutdown, broken button...) and describe the internal defect. The rental will be frozen to protect you upon return.',
+  'Chụp cùng các góc như lúc giao. AI đối chiếu với ảnh mốc, miễn trừ hao mòn tự nhiên (0đ) và chỉ gợi ý mức trừ cọc nếu có hư hỏng mới rõ rệt.':
+      'Shoot the same angles as handover. AI compares against baseline, excludes normal wear & tear (0 VND), and suggests a deduction only for clear new damage.',
+  'Chụp ít nhất 1 ảnh bằng chứng mở hộp bằng Camera và ghi rõ lý do giao sai món / hư hỏng sẵn. Tiền sẽ được giữ trong Ví tạm giữ chờ Admin xác minh hoàn 100%.':
+      'Capture at least 1 live Camera unboxing photo and describe the wrong item / pre-existing damage. Funds stay frozen in Escrow for Admin 100% refund review.',
+  'Chụp ít nhất 1 ảnh món đồ bằng Camera': 'Please capture at least 1 item photo with Camera',
+  'Chụp món đồ bạn vừa nhận. Nếu đồ khác món hoặc hư hỏng sẵn, biên bản vẫn được lưu làm bằng chứng hoặc bấm "Từ chối nhận hàng" để được hoàn tiền.':
+      'Photograph the item you received. If it is wrong or damaged, the report is saved as evidence or tap "Reject delivery" for a full refund.',
+  'Chụp rõ các mặt của món đồ, phụ kiện và lúc đóng gói gửi GHN. AI so với ảnh tin đăng để xác nhận đúng món.':
+      'Photograph all sides, accessories, and GHN packaging. AI verifies it matches the listing.',
+  'Chụp rõ tình trạng món đồ và đóng gói trước khi gửi trả GHN để bảo vệ bạn nếu phát sinh va đập trong quá trình vận chuyển.':
+      'Photograph the item condition and packaging before returning via GHN to protect you from transit damage.',
+  'Còn {0} giờ {1} phút': '{0}h {1}m left',
+  'Còn {0} phút': '{0}m left',
+  'Đã đạt tối đa {0} ảnh cho biên bản này': 'Maximum of {0} photos reached for this report',
+  'Đã ghi nhận báo lỗi ẩn trong khung giờ vàng và đóng băng giao dịch chờ Quản trị viên phân xử.':
+      'Hidden defect recorded within the inspection window. Transaction frozen pending Admin adjudication.',
+  'Đã gửi từ chối nhận hàng. Đơn chuyển sang Tranh chấp để Admin xác minh và hoàn 100% nếu lỗi chủ đồ.':
+      'Delivery rejection submitted. Order moved to Disputed for Admin review & 100% refund if owner is at fault.',
+  'Đã lưu biên bản làm bằng chứng! AI nghi ngờ giao sai / tráo hàng nên đơn đã tự động chuyển Tranh chấp và khóa tiền tạm giữ chờ Admin phân xử.':
+      'Report saved as evidence! AI detected a suspected item swap, so the order was automatically moved to Disputed with Escrow funds frozen for Admin review.',
+  'Đảm bảo bạn đã chụp biên bản đóng gói gửi trả (mục Biên bản) và bàn giao cho GHN trước khi xác nhận.':
+      'Make sure you submitted the GHN return packing report (in Reports) and handed the package to GHN before confirming.',
+  'Đơn gặp trực tiếp gồm 2 biên bản: Người thuê chụp lúc nhận và Chủ đồ chụp lúc nhận lại.':
+      'Meetup rentals require 2 reports: Renter on pickup and Owner on return.',
+  'Đơn GHN gồm 4 biên bản: Chủ đồ giao → Người thuê nhận → Người thuê đóng gói trả → Chủ đồ nhận lại.':
+      'GHN rentals require 4 reports: Owner send → Renter receive → Renter return pack → Owner receive back.',
+  'Giờ đóng gói gửi trả GHN và bấm "Đã trả đồ".': 'Now pack for GHN return and tap "Returned".',
+  'Gửi báo lỗi ẩn': 'Submit hidden defect report',
+  'Gửi từ chối nhận hàng': 'Submit delivery rejection',
+  'Hãy kiểm tra kỹ pin, màn hình, nút bấm và các chức năng bên trong. Nếu phát hiện lỗi có sẵn, hãy báo ngay trong khung giờ này để đóng băng giao dịch.':
+      'Test battery, screen, buttons, and internal functions thoroughly. Report any pre-existing defect within this window to freeze the transaction.',
+  'Hướng dẫn chụp ảnh bằng chứng (Chỉ dùng Camera)': 'Evidence photo guide (Camera only)',
+  'Khiếu nại bồi thường hư hỏng': 'Damage compensation dispute',
+  'Không mở được camera: {0}': 'Could not open camera: {0}',
+  'Lý do / mô tả chi tiết': 'Reason / detailed description',
+  'Người thuê đã thanh toán. Hẹn gặp giao đồ trực tiếp; người thuê sẽ chụp ảnh biên bản lúc nhận rồi bấm "Đã nhận đồ".':
+      'Renter has paid. Meet to hand over the item; the renter will take the pickup report and tap "Received".',
+  'Người thuê đóng gói gửi trả (GHN)': 'Renter return packing report (GHN)',
+  'Người thuê ghi: {0}': 'Renter noted: {0}',
+  'Thời điểm báo lỗi ẩn: {0}': 'Hidden defect reported at: {0}',
+  'Tối đa 6 ảnh bằng chứng': 'Maximum 6 evidence photos',
+  'Tranh chấp & Bồi thường': 'Dispute & Compensation',
+  'Từ chối nhận hàng': 'Reject delivery',
+  'Từ chối nhận hàng (Giao sai / Hư hỏng sẵn)': 'Delivery rejected (Wrong / Pre-damaged)',
+  'Ví dụ: Dùng thử 30 phút máy tự sập nguồn do chai pin, nút chụp bị liệt...':
+      'E.g. Shut down after 30 mins due to bad battery, shutter button unresponsive...',
+  'Ví dụ: Mở hộp thấy sai model đăng thuê / màn hình bị nứt vỡ sẵn...':
+      'E.g. Unboxed wrong model / screen already cracked...',
+  'Vui lòng chụp ít nhất 1 ảnh bằng chứng bằng Camera': 'Please capture at least 1 live Camera evidence photo',
+  'Vui lòng nhập lý do cụ thể': 'Please enter a specific reason',
+  // Đợt 3: Vận chuyển GHN 2 chiều, chống trả khống, quá hạn, gia hạn, trả sớm & vượt cọc
+  'Bạn đã bàn giao trả đồ?': 'Have you handed back the item?',
+  'Bạn đã nhận lại món đồ chưa?': 'Have you received the item back?',
+  'Bạn đang thuê, hạn trả {0}. Khi gửi trả GHN, vào "Biên bản" chụp ảnh đóng gói trả trước rồi bấm "Tạo vận đơn trả GHN".{1}{2}':
+      'Currently renting, return by {0}. For GHN return, open "Reports" to take packing photos before tapping "Create GHN return shipment".{1}{2}',
+  'Bạn đang thuê, hạn trả {0}. Bạn có thể gia hạn trước hạn hoặc trả sớm (hoàn {3}% tiền ngày chưa dùng).{1}{2}':
+      'Currently renting, return by {0}. You can extend before due date or return early ({3}% refund on unused days).{1}{2}',
+  'Báo cáo & Khóa cọc': 'Report & Freeze Deposit',
+  'Báo chưa nhận được đồ': 'Report item not received',
+  'Chỉ bấm khi đã bàn giao lại đồ trực tiếp cho chủ đồ.': 'Tap only after handing the item back directly to the owner.',
+  'Chiều trả hàng (GHN)': 'Return shipping (GHN)',
+  'Chờ chủ đồ xác nhận & kiểm tra (tối đa {0} ngày). Tiền cọc sẽ hoàn vào ví khi đơn hoàn tất.':
+      'Waiting for owner confirmation & inspection (up to {0} days). Deposit will be refunded upon completion.',
+  'Chọn địa chỉ để tính': 'Select address to calculate',
+  'Chọn ngày trả mới': 'Pick new return date',
+  'Chủ đồ báo chưa nhận lại được đồ': 'Owner reported item not received',
+  'Chủ đồ chưa xác nhận nhận lại đồ sau {0} ngày. Bấm "Yêu cầu Admin xác minh" để được hỗ trợ an toàn.':
+      'Owner has not confirmed return after {0} days. Tap "Request Admin verification" for safe assistance.',
+  'Chủ đồ quá hạn chưa xác nhận nhận lại đồ': 'Owner overdue confirming item return',
+  'Chưa nhận được đồ!': 'Not received!',
+  'Chưa tạo vận đơn GHN chiều trả': 'GHN return shipment not created yet',
+  'Chuyển chiều trả sang GHN': 'Switch return method to GHN',
+  'Chuyển chiều trả sang GHN?': 'Switch return method to GHN?',
+  'Chuyển sang GHN': 'Switch to GHN',
+  'Đã bàn giao trả đồ': 'Handed back item',
+  'Đã báo cáo chưa nhận được đồ. Tiền cọc đã được khóa trong Ví tạm giữ chờ Admin xác minh.':
+      'Reported item not received. Deposit is frozen in Escrow pending Admin verification.',
+  'Đã báo trả đồ. Chờ chủ đồ xác nhận nhận lại.': 'Marked as returned. Waiting for owner confirmation.',
+  'Đã chuyển chiều trả sang GHN. Hãy vào Biên bản chụp ảnh đóng gói trước khi tạo vận đơn trả.':
+      'Return switched to GHN. Open Reports to take packing photos before creating the return shipment.',
+  'Đã chuyển sang Tranh chấp để Quản trị viên xác minh an toàn.':
+      'Moved to Disputed for safe Admin verification.',
+  'Đã đồng ý gia hạn thuê.': 'Rental extension approved.',
+  'Đã gửi yêu cầu gia hạn đến {0}. Chờ chủ đồ xác nhận.':
+      'Extension request sent until {0}. Waiting for owner approval.',
+  'Đã hủy đơn do chủ đồ chậm giao và hoàn 100% về ví.':
+      'Order cancelled due to owner delivery delay; 100% refunded to your wallet.',
+  'Đã hủy yêu cầu gia hạn và hoàn 100% tiền về ví.':
+      'Extension request cancelled; 100% refunded to your wallet.',
+  'Đã nhận lại đồ': 'Confirm item received',
+  'Đã quá 24 giờ sau ngày bắt đầu thuê mà chủ đồ chưa giao hàng. Bạn sẽ được hoàn 100% ({0}) về ví ngay lập tức.':
+      'Over 24 hours past the start date without handover. You will receive an immediate 100% refund ({0}) to your wallet.',
+  'Đã tạm giữ {0} trong ví chờ chủ đồ duyệt gia hạn đến {1}.':
+      'Held {0} from your wallet pending owner approval to extend until {1}.',
+  'Đã tạo vận đơn GHN chiều trả. Shipper sẽ đến lấy hàng; phí trả sẽ khấu trừ vào tiền cọc lúc tất toán.':
+      'GHN return shipment created. Shipper will pick it up; return fee will be deducted from deposit upon settlement.',
+  'Đã từ chối gia hạn và hoàn tiền cho người thuê.':
+      'Extension rejected and refunded to renter.',
+  'Đã xác nhận nhận lại đồ. Tiếp theo hãy lập biên bản nhận lại rồi bấm Hoàn tất.':
+      'Confirmed return received. Next, submit the return condition report and tap Complete.',
+  'Đang chờ GHN giao kiện hàng trả tới tay chủ đồ. Đồng hồ kiểm tra {0} ngày sẽ bắt đầu khi giao thành công.':
+      'Waiting for GHN to deliver the return parcel to the owner. The {0}-day inspection clock starts upon delivery.',
+  'Đang ước tính...': 'Estimating...',
+  'Đơn đã đạt giới hạn tối đa {0} ngày thuê': 'Rental has reached the maximum limit of {0} days',
+  'Đơn đã quá hạn trả ({0}). Hãy bàn giao trả đồ ngay để dừng tính phí phạt {1}%/ngày.':
+      'Rental is overdue ({0}). Return the item now to stop the {1}%/day late fee.',
+  'Đơn đã quá hạn trả ({0}). Hãy chụp biên bản đóng gói và bấm "Tạo vận đơn trả GHN" ngay để dừng tính phí trễ.':
+      'Rental is overdue ({0}). Submit the packing report and tap "Create GHN return shipment" now to stop late fees.',
+  'Đơn đã quá hạn trả ({0}). Phí trả trễ {1}%/ngày sẽ tự tính khi tất toán.':
+      'Rental is overdue ({0}). A {1}%/day late fee will be calculated upon settlement.',
+  'Đơn thuê đã quá hạn trả đồ!': 'Rental is overdue!',
+  'Đồng ý gia hạn': 'Approve extension',
+  'Ghi rõ tình huống (vd. người thuê chưa hẹn gặp giao lại đồ)...':
+      'Describe what happened (e.g. renter has not arranged return handover)...',
+  'GHN đã giao chủ đồ': 'GHN delivered to owner',
+  'GHN đã lấy hàng trả': 'GHN picked up return',
+  'Gia hạn thuê': 'Extend rental',
+  'Giao đi: Gặp trực tiếp': 'Outbound: Meetup',
+  'Giao đi: GHN': 'Outbound: GHN',
+  'Gửi yêu cầu gia hạn': 'Request extension',
+  'Hạn trả là {0}. Phí phạt trả trễ là {1}% giá thuê/ngày (khấu trừ vào cọc khi tất toán). Với trả GHN, ngày trễ dừng tính ngay khi shipper lấy hàng.':
+      'Due date was {0}. Late fee is {1}% of daily rent/day (deducted from deposit). For GHN returns, late days stop counting once picked up.',
+  'Hoàn tiền trả sớm': 'Early return refund',
+  '[Test/Demo] Chọn ảnh có sẵn': '[Test/Demo] Pick from gallery',
+  'Hủy & Hoàn 100%': 'Cancel & 100% Refund',
+  'Hủy do chủ đồ chậm giao': 'Cancel (Owner delayed)',
+  'Hủy do chủ đồ chậm giao?': 'Cancel due to owner delay?',
+  'Hủy yêu cầu gia hạn': 'Cancel extension request',
+  'Khối lượng kiện hàng gửi trả': 'Return package weight',
+  'Mã vận đơn chiều đi': 'Outbound tracking code',
+  'Mã vận đơn chiều trả': 'Return tracking code',
+  'Ngày trả mới: {0}.\nHệ thống sẽ tạm giữ {1} từ ví của bạn trong Ví tạm giữ chờ chủ đồ duyệt. Nếu chủ đồ từ chối hoặc không duyệt kịp, tiền sẽ hoàn 100% về ví.':
+      'New return date: {0}.\n{1} will be held from your wallet in Escrow pending owner approval. If declined or expired, 100% is refunded automatically.',
+  'Người thuê đã tạm giữ thêm {0} trong ví để gia hạn đến {1}. Bạn có đồng ý gia hạn không?':
+      'Renter has placed {0} in Escrow to extend until {1}. Do you approve this extension?',
+  'Người thuê đã tạo vận đơn trả GHN. Bấm xác nhận khi kiện hàng đã tới tay bạn, hoặc báo cáo nếu có sự cố.':
+      'Renter created a GHN return shipment. Confirm once the parcel reaches you, or report an issue.',
+  'Người thuê vừa báo đã bàn giao trả đồ trực tiếp. Hãy xác nhận nếu đã nhận lại đồ, hoặc bấm "Chưa nhận được đồ!" để khóa cọc ngay.':
+      'Renter reported handing back the item in person. Confirm receipt, or tap "Not received!" to freeze the deposit immediately.',
+  'Nợ phạt vượt cọc': 'Exceed-deposit penalty debt',
+  'Phí gia hạn đang tạm giữ': 'Held extension fee',
+  'Phí ship chiều đi': 'Outbound shipping fee',
+  'Phí ship chiều trả': 'Return shipping fee',
+  'Phí ship chiều trả khấu trừ vào cọc khi tất toán': 'Return shipping fee deducted from deposit on settlement',
+  'Phí ship GHN chiều đi': 'GHN outbound shipping fee',
+  'Phí ship GHN chiều đi do người thuê thanh toán cùng đơn (hoàn cho chủ đồ khi gửi hàng). Phí chiều trả sẽ khấu trừ vào cọc lúc tất toán.':
+      'Outbound GHN shipping is paid by the renter at checkout (reimbursed to owner upon shipping). Return shipping is deducted from deposit upon settlement.',
+  'Phí ship GHN chiều trả (trừ cọc)': 'GHN return shipping (from deposit)',
+  'Phí trả trễ ({0} ngày)': 'Late fee ({0} days)',
+  'Sau khi chuyển sang trả qua GHN, bạn cần chụp biên bản đóng gói (mục Biên bản) rồi bấm "Tạo vận đơn trả GHN". Phí ship chiều trả sẽ trừ vào tiền cọc khi tất toán.':
+      'After switching to GHN return, submit the packing report (in Reports) then tap "Create GHN return shipment". Return shipping is deducted from deposit upon settlement.',
+  'Tạo vận đơn trả GHN': 'Create GHN return shipment',
+  'Trả về: Gặp trực tiếp': 'Return: Meetup',
+  'Trả về: GHN': 'Return: GHN',
+  'Trừ {0} từ ví (thuê {1} + cọc {2} + ship {3}).\nSố dư sau thanh toán: {4}.':
+      'Deduct {0} from wallet (rent {1} + deposit {2} + ship {3}).\nBalance after payment: {4}.',
+  'Xin gia hạn thêm {0} ngày?': 'Request {0}-day extension?',
+  'Yêu cầu Admin xác minh': 'Request Admin verification',
+  'Yêu cầu gia hạn đến {0}': 'Extension request until {0}',
+  // Chat đơn thuê & an toàn giao dịch
+  'An toàn giao dịch: Mọi thanh toán cần thực hiện qua Ví tạm giữ RentMate. Khi đơn chưa thanh toán, SĐT trong tin nhắn sẽ tự động bị che.':
+      'Transaction safety: Complete all payments through RentMate Escrow. Phone numbers in chat are automatically hidden before payment.',
+  'An toàn giao dịch: Mọi thỏa thuận, thanh toán và bồi thường cần thực hiện trên RentMate để được bảo vệ tiền cọc.':
+      'Transaction safety: Keep all agreements, payments, and claims inside RentMate so your deposit stays protected.',
+  'Chưa có tin nhắn nào': 'No messages yet',
+  'Hãy bắt đầu trao đổi lịch giao nhận hoặc tình trạng đồ ngay tại đây.':
+      'Start chatting about handover schedule or item details here.',
+  'Nhắn tin trao đổi': 'Message',
+  'Nhập tin nhắn trao đổi...': 'Type a message...',
   // Dịch đầy đủ danh mục từ database sang tiếng Anh
   'Thiết bị điện tử': 'Electronics',
   'Đồ điện tử': 'Electronics',
@@ -890,4 +1170,60 @@ const en = <String, String>{
   'Vd. Apple, Sony, Canon, Honda...': 'e.g. Apple, Sony, Canon, Honda...',
   'Xem tất cả trong {0}': 'View All in {0}',
   'Tìm trong {0}': 'Search in {0}',
+  // Giao diện Selmate mới & thông báo ràng buộc
+  'Thuê đồ gần bạn,\ndùng thật an tâm.': 'Rent nearby,\nuse with peace of mind.',
+  'Tìm máy ảnh, laptop, lều trại...': 'Search cameras, laptops, tents...',
+  'Đơn đang thuê': 'Active Rental',
+  'Mới nhất': 'Newest',
+  'Gợi ý': 'For You',
+  'Nổi bật hôm nay': 'Featured Today',
+  'Xem toàn quốc': 'Browse Nationwide',
+  'Xu hướng trên RentMate': 'Trending on RentMate',
+  'Đảm bảo tiền cọc': 'Deposit Protected',
+  'Tiền cọc hoàn lại': 'Refundable Deposit',
+  'Thông tin chi tiết': 'Item Details',
+  'Thông tin món đồ': 'Item Information',
+  'Ngày gạch ngang đã có khách thuê': 'Crossed-out dates are already booked',
+  'Không kiểm tra được lịch thuê ({0})': 'Could not check rental schedule ({0})',
+  'Email không đúng định dạng (vd. ten@gmail.com)': 'Invalid email format (e.g. name@gmail.com)',
+  'Không hỗ trợ email tạm / email rác. Vui lòng dùng email thật.': 'Temporary/disposable emails are not supported. Please use a real email.',
+  'Tên miền email không tồn tại hoặc không thể nhận thư. Vui lòng kiểm tra lại.': 'Email domain does not exist or cannot receive mail. Please check again.',
+  'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.': 'Phone number must be 10 digits starting with 0.',
+  // Bổ sung thêm biến thể tên danh mục phổ biến
+  'Xe hơi': 'Cars',
+  'Đồ cắm trại': 'Camping Gear',
+  'Lều trại': 'Tents & Camping',
+  'Đồ sự kiện': 'Event Gear',
+  'Đồ thể thao': 'Sports Gear',
+  'Đồ công nghệ': 'Tech & Gadgets',
+  'Thiết bị công nghệ': 'Tech Devices',
+  'Phụ kiện công nghệ': 'Tech Accessories',
+  'Thiết bị quay phim': 'Filming Equipment',
+  'Máy ảnh - Máy quay': 'Cameras & Video',
+  'Máy chơi game': 'Gaming Consoles',
+  'Đồ chơi': 'Toys',
+  'Đồ chơi & Trẻ em': 'Toys & Kids',
+  'Thời trang & Phụ kiện': 'Fashion & Accessories',
+  'Đồ gia dụng & Nội thất': 'Home & Furniture',
+  'Sách & Truyện': 'Books & Comics',
+  'Công cụ - Dụng cụ': 'Tools & Equipment',
+  'Thiết bị âm thanh': 'Audio Equipment',
+  'Phụ kiện': 'Accessories',
+  // Xác thực OTP khi đăng ký
+  'Điền thông tin bên dưới. RentMate sẽ gửi mã OTP về email để xác thực chính chủ.':
+      'Fill in your details below. RentMate will send an OTP code to verify your email.',
+  'Xác thực email': 'Verify Email',
+  'Nhập mã 6 số vừa gửi tới {0} (có hiệu lực trong 10 phút).':
+      'Enter the 6-digit code sent to {0} (valid for 10 minutes).',
+  'Xác nhận & Đăng ký': 'Verify & Sign Up',
+  'Gửi lại sau {0}s': 'Resend in {0}s',
+  'Sửa thông tin đăng ký': 'Edit registration details',
+  'Mã xác nhận 6 số đã được gửi tới email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Spam).':
+      'A 6-digit verification code has been sent to your email. Please check your inbox (and Spam folder).',
+  'Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng gửi lại mã.':
+      'The verification code is invalid or expired. Please request a new code.',
+  'Bạn nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.':
+      'Too many failed attempts (5). Please request a new verification code.',
+  'Mã xác nhận không đúng. Vui lòng kiểm tra lại.':
+      'Incorrect verification code. Please check and try again.',
 };

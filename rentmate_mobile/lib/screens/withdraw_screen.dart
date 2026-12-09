@@ -30,21 +30,24 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
     final amount = parseMoney(_amount.text)!;
     final w = widget.wallet;
-    final ok = await confirmDialog(
-      context,
-      title: tr('Rút {0}?', [formatVnd(amount)]),
-      message: tr(
-        'Tiền sẽ chuyển về {0} {1} ({2}). Số tiền này bị khóa trong ví cho tới khi Admin chuyển khoản xong.',
-        [w.bankName, w.maskedAccountNumber, w.bankAccountName],
-      ),
-      confirmText: tr('Rút tiền'),
-    );
-    if (!ok) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+    });
     try {
+      final ok = await confirmDialog(
+        context,
+        title: tr('Rút {0}?', [formatVnd(amount)]),
+        message: tr(
+          'Tiền sẽ chuyển về {0} {1} ({2}). Số tiền này bị khóa trong ví cho tới khi Admin chuyển khoản xong.',
+          [w.bankName, w.maskedAccountNumber, w.bankAccountName],
+        ),
+        confirmText: tr('Rút tiền'),
+      );
+      if (!ok || !mounted) return;
       await WalletService().createWithdraw(amount);
       if (!mounted) return;
       showSnack(context, tr('Đã gửi yêu cầu rút tiền. Admin sẽ chuyển khoản sớm.'));
@@ -52,7 +55,11 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     } catch (e) {
       if (mounted) showSnack(context, errorText(e), error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+        });
+      }
     }
   }
 

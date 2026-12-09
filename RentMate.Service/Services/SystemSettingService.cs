@@ -24,6 +24,44 @@ namespace RentMate.Service.Services
         private const string GroupItem = "Đồ và biên bản";
         private const string GroupBank = "Tài khoản nhận tiền nạp ví";
         private const string GroupSupport = "Liên hệ hỗ trợ";
+        private const string GroupPolicy = "Quy định cho thuê";
+
+        public const string KeyOwnerPolicy = "Policy.Owner";
+        public const string KeyRenterPolicy = "Policy.Renter";
+        public const string KeyCompensationPolicy = "Policy.Compensation";
+
+        public const string DefaultOwnerPolicy =
+            "1. Mô tả trung thực hiện trạng đồ:\n" +
+            "- Chủ đồ phải chụp ảnh thực tế, rõ nét và khai báo đầy đủ mọi vết trầy xước, lỗi nhỏ hoặc giới hạn bên trong (chai pin, phím kẹt, thiếu phụ kiện...) ở mục \"Khuyết điểm có sẵn\".\n" +
+            "- Nếu để trống mục Khuyết điểm có sẵn, Chủ đồ cam kết món đồ hoạt động hoàn hảo 100%.\n\n" +
+            "2. Phản hồi và giao đồ đúng hẹn:\n" +
+            "- Chủ đồ cần duyệt hoặc từ chối yêu cầu thuê trong vòng 24 giờ để không làm lỡ lịch của khách.\n" +
+            "- Khi giao đồ, bắt buộc chụp ảnh lập Biên bản trước khi thuê làm mốc đối chiếu.\n\n" +
+            "3. Miễn trừ hao mòn tự nhiên & Quyết toán minh bạch:\n" +
+            "- Không được yêu cầu bồi thường đối với hao mòn tự nhiên (bụi bẩn lau sạch được, vết xước lông mèo cực nhẹ, suy giảm pin theo thời gian).\n" +
+            "- Chỉ giao dịch và nhận thanh toán qua Ví tạm giữ RentMate để được bảo vệ quyền lợi.";
+
+        public const string DefaultRenterPolicy =
+            "1. Kiểm tra kỹ trong Khung giờ vàng sau khi nhận đồ:\n" +
+            "- Khi nhận đồ, người thuê phải chụp ảnh Biên bản lúc nhận và kiểm tra các tính năng bên trong trong khung giờ vàng (mặc định 4 giờ sau khi nhận).\n" +
+            "- Nếu phát hiện đồ sai tin đăng hoặc có lỗi ẩn chưa khai báo, cần báo ngay và lập bằng chứng trong app.\n\n" +
+            "2. Bảo quản tài sản & Trả đúng hạn:\n" +
+            "- Sử dụng đồ đúng mục đích, không tự ý tháo mở, sửa chữa hoặc cho bên thứ ba thuê lại.\n" +
+            "- Trả đồ trễ hạn sẽ bị tính phí phạt trả trễ theo tỷ lệ quy định (mặc định 150% giá thuê/ngày cho mỗi ngày trễ).\n\n" +
+            "3. Trả đồ sớm & Thanh toán an toàn:\n" +
+            "- Trường hợp trả đồ sớm hơn hạn, người thuê được hoàn đủ 100% tiền thuê của những ngày chưa sử dụng (nếu số ngày thực dùng nhỏ hơn mốc ưu đãi thuê dài ngày thì những ngày đã dùng tính theo giá ngày gốc).\n" +
+            "- Tuyệt đối không chuyển tiền mặt/chuyển khoản ngoài hệ thống RentMate; mọi giao dịch ngoài luồng không được bảo vệ cọc.";
+
+        public const string DefaultCompensationPolicy =
+            "1. Miễn trừ hao mòn tự nhiên (0 đ):\n" +
+            "- Bụi bẩn thông thường có thể vệ sinh, vết xước lông mèo mờ không ảnh hưởng ngoại hình/tính năng, hao mòn tự nhiên khi sử dụng đúng cách.\n\n" +
+            "2. Hư hỏng nhẹ / sửa chữa được:\n" +
+            "- Tính theo chi phí sửa chữa hoặc thay linh kiện thực tế có hóa đơn/báo giá minh bạch từ trung tâm uy tín.\n\n" +
+            "3. Thiếu phụ kiện đi kèm:\n" +
+            "- Tính theo giá mua mới phụ kiện tương đương cùng hãng/loại đã ghi trong biên bản giao nhận.\n\n" +
+            "4. Hư hỏng nặng, mất đồ hoặc vượt mức tiền cọc:\n" +
+            "- Bồi thường theo giá trị thị trường còn lại của món đồ tại thời điểm thuê. Phần vượt tiền cọc sẽ ghi nhận công nợ bồi thường; người thuê phải thanh toán đủ trong Ví mới có thể rút tiền hoặc tiếp tục thuê đồ.\n" +
+            "- Mọi tranh chấp sẽ được Quản trị viên phân xử dựa trên ảnh tin đăng, khai báo khuyết điểm và 3 biên bản giao nhận.";
 
         private sealed record Definition(
             string Key,
@@ -57,9 +95,21 @@ namespace RentMate.Service.Services
                 "ngày", 1, 365, "30", (s, v) => s.MaxRentalDays = Int(v)),
             new("Rental.MaxDaysAhead", GroupRental, "Đặt thuê trước tối đa", null,
                 "ngày", 1, 365, "90", (s, v) => s.MaxDaysAhead = Int(v)),
+            new("Rental.PendingTimeoutHours", GroupRental, "Hạn chủ đồ phản hồi yêu cầu thuê",
+                "Thời hạn tối đa chủ đồ cần duyệt hoặc từ chối đơn mới trước khi đơn quá hạn chờ duyệt.",
+                "giờ", 1, 168, "24", (s, v) => s.PendingTimeoutHours = Int(v)),
             new("Rental.PaymentTimeoutHours", GroupRental, "Hạn thanh toán sau khi chủ đồ duyệt",
                 "Quá hạn mà người thuê chưa thanh toán thì chủ đồ được hủy đơn.",
                 "giờ", 1, 168, "24", (s, v) => s.PaymentTimeoutHours = Int(v)),
+            new("Rental.InspectionWindowHours", GroupRental, "Khung giờ vàng kiểm tra lỗi ẩn sau khi nhận đồ",
+                "Khoảng thời gian ngay sau khi nhận đồ để người thuê test kỹ các lỗi ẩn bên trong.",
+                "giờ", 1, 48, "4", (s, v) => s.InspectionWindowHours = Int(v)),
+            new("Rental.LateFeePercent", GroupRental, "Tỷ lệ phạt mỗi ngày trả trễ",
+                "Phần trăm so với giá thuê/ngày áp dụng cho mỗi ngày người thuê trả đồ trễ hạn.",
+                "%", 100, 300, "150", (s, v) => s.LateFeePercent = Int(v)),
+            new("Rental.EarlyReturnRefundPercent", GroupRental, "Tỷ lệ hoàn tiền khi trả đồ sớm",
+                "Phần trăm tiền thuê của các ngày chưa sử dụng được hoàn lại khi người thuê trả sớm (mặc định 100%).",
+                "%", 0, 100, "100", (s, v) => s.EarlyReturnRefundPercent = Int(v)),
             new("Rental.OwnerInspectionDays", GroupRental, "Thời gian chủ đồ kiểm tra đồ trả lại",
                 "Quá hạn mà chủ đồ chưa hoàn tất thì người thuê được tự hoàn tất và nhận đủ cọc.",
                 "ngày", 1, 14, "3", (s, v) => s.OwnerInspectionDays = Int(v)),
@@ -86,6 +136,14 @@ namespace RentMate.Service.Services
                 null, null, null, "", (s, v) => s.SupportPhone = Text(v), 20),
             new("Support.Email", GroupSupport, "Email hỗ trợ", "Hiện trong mục Tài khoản của app.",
                 null, null, null, "", (s, v) => s.SupportEmail = Text(v)),
+
+            // 3 văn bản Quy định cho thuê (sửa trên trang riêng "Quy định cho thuê")
+            new(KeyOwnerPolicy, GroupPolicy, "Quy định dành cho Chủ đồ", null,
+                null, null, null, DefaultOwnerPolicy, (s, v) => s.OwnerPolicy = string.IsNullOrWhiteSpace(v) ? DefaultOwnerPolicy : v, 8000),
+            new(KeyRenterPolicy, GroupPolicy, "Quy định dành cho Người thuê", null,
+                null, null, null, DefaultRenterPolicy, (s, v) => s.RenterPolicy = string.IsNullOrWhiteSpace(v) ? DefaultRenterPolicy : v, 8000),
+            new(KeyCompensationPolicy, GroupPolicy, "Khung xử lý bồi thường & Miễn trừ hao mòn tự nhiên", null,
+                null, null, null, DefaultCompensationPolicy, (s, v) => s.CompensationPolicy = string.IsNullOrWhiteSpace(v) ? DefaultCompensationPolicy : v, 8000),
         };
 
         private readonly IUnitOfWork _unitOfWork;
@@ -108,6 +166,41 @@ namespace RentMate.Service.Services
             if (_cache.TryGetValue(CacheKey, out RentMateSettings? cached) && cached != null)
                 return cached;
 
+            return await LoadFreshAsync();
+        }
+
+        // Endpoint công khai GET /api/settings đọc trực tiếp từ DB (không dùng cache cũ 30s giữa 2 tiến trình Api & AdminSite)
+        // để thay đổi ở trang Quy định / Cài đặt trên AdminSite hiện tức thì trên App Flutter.
+        public async Task<PublicSettingsDto> GetPublicAsync()
+        {
+            var s = await LoadFreshAsync();
+
+            return new PublicSettingsDto
+            {
+                PlatformFeePercent = s.PlatformFeePercent,
+                MinWalletAmount = s.MinWalletAmount,
+                MaxWalletAmount = s.MaxWalletAmount,
+                MaxRentalDays = s.MaxRentalDays,
+                MaxDaysAhead = s.MaxDaysAhead,
+                PendingTimeoutHours = s.PendingTimeoutHours,
+                PaymentTimeoutHours = s.PaymentTimeoutHours,
+                InspectionWindowHours = s.InspectionWindowHours,
+                LateFeePercent = s.LateFeePercent,
+                EarlyReturnRefundPercent = s.EarlyReturnRefundPercent,
+                OwnerInspectionDays = s.OwnerInspectionDays,
+                RenterResponseDays = s.RenterResponseDays,
+                MaxItemImages = s.MaxItemImages,
+                MaxReportImages = s.MaxReportImages,
+                SupportPhone = s.SupportPhone,
+                SupportEmail = s.SupportEmail,
+                OwnerPolicy = s.OwnerPolicy,
+                RenterPolicy = s.RenterPolicy,
+                CompensationPolicy = s.CompensationPolicy
+            };
+        }
+
+        private async Task<RentMateSettings> LoadFreshAsync()
+        {
             var stored = await LoadStoredAsync();
             var settings = new RentMateSettings();
 
@@ -125,27 +218,6 @@ namespace RentMate.Service.Services
             return settings;
         }
 
-        public async Task<PublicSettingsDto> GetPublicAsync()
-        {
-            var s = await GetAsync();
-
-            return new PublicSettingsDto
-            {
-                PlatformFeePercent = s.PlatformFeePercent,
-                MinWalletAmount = s.MinWalletAmount,
-                MaxWalletAmount = s.MaxWalletAmount,
-                MaxRentalDays = s.MaxRentalDays,
-                MaxDaysAhead = s.MaxDaysAhead,
-                PaymentTimeoutHours = s.PaymentTimeoutHours,
-                OwnerInspectionDays = s.OwnerInspectionDays,
-                RenterResponseDays = s.RenterResponseDays,
-                MaxItemImages = s.MaxItemImages,
-                MaxReportImages = s.MaxReportImages,
-                SupportPhone = s.SupportPhone,
-                SupportEmail = s.SupportEmail
-            };
-        }
-
         // =========================
         // TRANG QUẢN TRỊ
         // =========================
@@ -154,7 +226,8 @@ namespace RentMate.Service.Services
         {
             var stored = await LoadStoredAsync();
 
-            return Definitions.Select(d =>
+            // Nhóm Quy định cho thuê có trang quản trị riêng (PolicyController)
+            return Definitions.Where(d => d.Group != GroupPolicy).Select(d =>
             {
                 stored.TryGetValue(d.Key, out var row);
 
@@ -174,6 +247,102 @@ namespace RentMate.Service.Services
                     UpdatedAt = row?.UpdatedAt
                 };
             }).ToList();
+        }
+
+        public async Task<RentalPolicyViewModel> GetPoliciesForManagementAsync()
+        {
+            var stored = await LoadStoredAsync();
+            var settings = await GetAsync();
+
+            DateTime? lastUpdated = new[] { KeyOwnerPolicy, KeyRenterPolicy, KeyCompensationPolicy }
+                .Where(k => stored.ContainsKey(k))
+                .Select(k => (DateTime?)stored[k].UpdatedAt)
+                .Max();
+
+            return new RentalPolicyViewModel
+            {
+                OwnerPolicy = settings.OwnerPolicy,
+                RenterPolicy = settings.RenterPolicy,
+                CompensationPolicy = settings.CompensationPolicy,
+                InspectionWindowHours = settings.InspectionWindowHours,
+                LateFeePercent = settings.LateFeePercent,
+                EarlyReturnRefundPercent = settings.EarlyReturnRefundPercent,
+                PendingTimeoutHours = settings.PendingTimeoutHours,
+                LastUpdatedAt = lastUpdated
+            };
+        }
+
+        public async Task UpdatePoliciesAsync(RentalPolicyViewModel model, string actorUserId, string ipAddress)
+        {
+            var policyInputs = new Dictionary<string, string?>
+            {
+                [KeyOwnerPolicy] = (model.OwnerPolicy ?? string.Empty).Trim(),
+                [KeyRenterPolicy] = (model.RenterPolicy ?? string.Empty).Trim(),
+                [KeyCompensationPolicy] = (model.CompensationPolicy ?? string.Empty).Trim()
+            };
+
+            foreach (var (key, val) in policyInputs)
+            {
+                if (string.IsNullOrWhiteSpace(val))
+                    throw new InvalidOperationException("Nội dung các mục quy định không được để trống.");
+                if (val.Length > 8000)
+                    throw new InvalidOperationException("Mỗi mục quy định tối đa 8000 ký tự.");
+            }
+
+            var policyKeys = policyInputs.Keys.ToList();
+            var existingIds = await _unitOfWork.SystemSettings
+                .BuildQuery(s => policyKeys.Contains(s.Key))
+                .Select(s => s.Id)
+                .ToListAsync();
+
+            var tracked = (await _unitOfWork.SystemSettings.GetByIdsAsync(existingIds))
+                .ToDictionary(s => s.Key);
+
+            var changedLabels = new List<string>();
+
+            foreach (var def in Definitions.Where(d => d.Group == GroupPolicy))
+            {
+                tracked.TryGetValue(def.Key, out var row);
+                string current = row?.Value ?? def.Default;
+                string next = policyInputs[def.Key]!;
+
+                if (next == current)
+                    continue;
+
+                changedLabels.Add(def.Label);
+
+                if (row == null)
+                {
+                    await _unitOfWork.SystemSettings.AddAsync(new SystemSetting
+                    {
+                        Key = def.Key,
+                        Value = next,
+                        UpdatedAt = DateTime.UtcNow,
+                        UpdatedByUserId = actorUserId
+                    });
+                }
+                else
+                {
+                    row.Value = next;
+                    row.UpdatedAt = DateTime.UtcNow;
+                    row.UpdatedByUserId = actorUserId;
+                }
+            }
+
+            if (changedLabels.Count == 0)
+                return;
+
+            await _auditLogService.RecordAsync(
+                "UpdateRentalPolicies",
+                "SystemSetting",
+                null,
+                "Cập nhật Quy định cho thuê: " + string.Join(", ", changedLabels),
+                ipAddress,
+                actorUserId);
+
+            await _unitOfWork.SaveChangesAsync();
+
+            _cache.Remove(CacheKey);
         }
 
         // Lưu cả trang một lần; chỉ ghi những cài đặt có thay đổi, gộp vào một dòng nhật ký

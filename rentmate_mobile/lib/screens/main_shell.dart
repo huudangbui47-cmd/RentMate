@@ -18,8 +18,8 @@ import '../services/favorite_service.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 
-/// Khung chính với thanh điều hướng dưới chuẩn mẫu Carvo:
-/// Trang chủ · Danh mục · [Quả cầu cam nổi Đăng đồ] · Đơn thuê · Tài khoản.
+/// Khung chính với thanh điều hướng dưới phong cách Selmate tối giản:
+/// Trang chủ · Sản phẩm · [+] Đăng đồ (#164234) · Đơn thuê · Tài khoản.
 class MainShell extends StatefulWidget {
   final int initialIndex;
   final bool guest;
@@ -120,12 +120,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final items = [
       (Icons.home_outlined, Icons.home_rounded, tr('Trang chủ')),
       (Icons.grid_view_outlined, Icons.grid_view_rounded, tr('Sản phẩm')),
-      (Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, tr('Đơn thuê')),
+      (Icons.shopping_bag_outlined, Icons.shopping_bag_rounded, tr('Đơn thuê')),
       (Icons.person_outline_rounded, Icons.person_rounded, tr('Tài khoản')),
     ];
     final position = MainShell.navOrder.indexOf(tab);
     final center = UbiCenterButton(icon: Icons.add_rounded, tooltip: tr('Đăng đồ'), onTap: _postItem);
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: body,
       extendBody: true,
       bottomNavigationBar: ValueListenableBuilder<bool>(

@@ -49,16 +49,38 @@ class AuthService {
   Future<void> saveFullName(String fullName) async =>
       (await SharedPreferences.getInstance()).setString(_nameKey, fullName);
 
+  /// Gửi mã OTP 6 số tới email để xác thực trước khi tạo tài khoản. Trả về thông báo của server.
+  Future<String> sendRegisterCode({
+    required String fullName,
+    required String email,
+    required String phoneNumber,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$apiBaseUrl/api/Auth/send-register-code'),
+      headers: _json,
+      body: jsonEncode({'fullName': fullName, 'email': email, 'phoneNumber': phoneNumber}),
+    );
+    if (res.statusCode != 200) throw Exception(apiErrorMessage(res));
+    return apiErrorMessage(res);
+  }
+
   Future<void> register({
     required String fullName,
     required String email,
     required String phoneNumber,
     required String password,
+    required String code,
   }) async {
     final res = await http.post(
       Uri.parse('$apiBaseUrl/api/Auth/register'),
       headers: _json,
-      body: jsonEncode({'fullName': fullName, 'email': email, 'phoneNumber': phoneNumber, 'password': password}),
+      body: jsonEncode({
+        'fullName': fullName,
+        'email': email,
+        'phoneNumber': phoneNumber,
+        'password': password,
+        'code': code,
+      }),
     );
     if (res.statusCode != 200 && res.statusCode != 201) {
       throw Exception(apiErrorMessage(res));

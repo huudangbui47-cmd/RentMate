@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using RentMate.Core.Enums;
 
 namespace RentMate.Core.ViewModels
 {
@@ -32,5 +33,23 @@ namespace RentMate.Core.ViewModels
         public int ItemCount { get; set; }
 
         public int RentalCount { get; set; }
+
+        // Xác thực danh tính CCCD (eKYC) & công nợ bồi thường
+        public string? CitizenIdNumber { get; set; }
+        public string? CitizenIdFrontUrl { get; set; }
+        public string? CitizenIdBackUrl { get; set; }
+        public IdentityStatus IdentityStatus { get; set; } = IdentityStatus.None;
+        public string? IdentityRejectionReason { get; set; }
+        public DateTime? IdentityVerifiedAt { get; set; }
+        public decimal UnpaidPenaltyAmount { get; set; }
+        public int OwnerFaultCancelCount { get; set; }
+
+        public string IdentityStatusText => IdentityStatus switch
+        {
+            IdentityStatus.Pending => "Chờ duyệt CCCD",
+            IdentityStatus.Verified => "Đã xác thực",
+            IdentityStatus.Rejected => "Từ chối CCCD",
+            _ => "Chưa xác thực"
+        };
     }
 }

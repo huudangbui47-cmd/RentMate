@@ -18,7 +18,7 @@ namespace RentMate.Service.Interfaces
         Task DeleteLanguageAsync(int id, string actorUserId, string ipAddress);
 
         // Trang quản trị: câu chữ và bản dịch
-        Task<TranslationListViewModel?> SearchTextsAsync(int languageId, string? searchTerm, string? filter, int page = 1);
+        Task<TranslationListViewModel?> SearchTextsAsync(int languageId, string? searchTerm, string? filter, string? group = null, int page = 1);
         Task<int> SaveTranslationsAsync(int languageId, List<TranslationEditViewModel> items, string actorUserId, string ipAddress);
         Task CreateTextAsync(string key, string? note, string actorUserId, string ipAddress);
         Task DeleteTextAsync(int id, string actorUserId, string ipAddress);

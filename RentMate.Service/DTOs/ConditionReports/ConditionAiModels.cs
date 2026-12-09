@@ -14,6 +14,7 @@ namespace RentMate.Service.DTOs.ConditionReports
         public ConditionReportType Mode { get; set; }
 
         public string ItemName { get; set; } = string.Empty;
+        public string? KnownDefects { get; set; }
         public string ReportedCondition { get; set; } = string.Empty;
         public string? Description { get; set; }
         public decimal DepositAmount { get; set; }
@@ -45,5 +46,19 @@ namespace RentMate.Service.DTOs.ConditionReports
 
         // Phần trăm tiền cọc AI gợi ý trừ (chỉ có ý nghĩa với biên bản lúc nhận lại)
         public int SuggestedDeductionPercent { get; set; }
+    }
+
+    // Kết quả Gemini Vision kiểm tra ảnh CCCD Việt Nam lúc người dùng gửi xác thực danh tính
+    public class IdentityAiResult
+    {
+        public bool IsValidFrontCard { get; set; }
+
+        public bool IsValidBackCard { get; set; }
+
+        public bool IsReadable { get; set; }
+
+        public string? ExtractedNumber { get; set; }
+
+        public string Summary { get; set; } = string.Empty;
     }
 }

@@ -17,6 +17,7 @@ namespace RentMate.Core.ViewModels
         public ItemCondition? AiSuggestedCondition { get; set; }
         public bool? AiNewDamageFound { get; set; }
         public bool? AiSameItem { get; set; }
+        public bool SuspectedSwap { get; set; }
         public decimal? AiSuggestedDeduction { get; set; }
 
         public List<string> AiDamageList => string.IsNullOrWhiteSpace(AiDamages)
@@ -38,6 +39,7 @@ namespace RentMate.Core.ViewModels
             ConditionReportType.BeforeRental => "Chủ đồ giao đồ",
             ConditionReportType.AfterRental => "Chủ đồ nhận lại",
             ConditionReportType.RenterReceived => "Người thuê nhận đồ",
+            ConditionReportType.RenterReturned => "Người thuê đóng gói trả (GHN)",
             _ => "Không xác định"
         };
 

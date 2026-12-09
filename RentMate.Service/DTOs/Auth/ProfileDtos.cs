@@ -11,6 +11,16 @@ namespace RentMate.Service.DTOs.Auth
         public string? Address { get; set; }
         public string? AvatarUrl { get; set; }
         public DateTime CreatedAt { get; set; }
+
+        // Xác thực CCCD (eKYC) & công nợ bồi thường
+        public string? CitizenIdNumber { get; set; }
+        public string? CitizenIdFrontUrl { get; set; }
+        public string? CitizenIdBackUrl { get; set; }
+        public string IdentityStatus { get; set; } = "None";
+        public string? IdentityRejectionReason { get; set; }
+        public DateTime? IdentityVerifiedAt { get; set; }
+        public decimal UnpaidPenaltyAmount { get; set; }
+        public int OwnerFaultCancelCount { get; set; }
     }
 
     // Hồ sơ công khai cho người khác xem: không có email, số điện thoại, địa chỉ
@@ -20,6 +30,7 @@ namespace RentMate.Service.DTOs.Auth
         public string FullName { get; set; } = string.Empty;
         public string? AvatarUrl { get; set; }
         public DateTime CreatedAt { get; set; }
+        public bool IsIdentityVerified { get; set; }
     }
 
     // Email là tên đăng nhập nên khách không tự đổi; cần đổi thì liên hệ Admin

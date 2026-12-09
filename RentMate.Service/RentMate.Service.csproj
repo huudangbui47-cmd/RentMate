@@ -16,6 +16,7 @@
     <!-- Câu chữ gốc của app kèm bản tiếng Anh, nạp vào database ở trang quản trị Ngôn ngữ -->
     <!-- Tên file không được có dạng ".en.json": MSBuild sẽ coi là file riêng của tiếng Anh và tách ra dll phụ -->
     <EmbeddedResource Include="Resources\app-texts.json" LogicalName="RentMate.Service.Resources.app-texts.json" WithCulture="false" />
+    <EmbeddedResource Include="Resources\app-text-groups.json" LogicalName="RentMate.Service.Resources.app-text-groups.json" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>

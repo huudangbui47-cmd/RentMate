@@ -18,10 +18,28 @@ namespace RentMate.Service.DTOs.Shipping
         public int WeightGram { get; set; } = 1000;
     }
 
+    // Người thuê tạo vận đơn GHN chiều trả về
+    public class CreateReturnShipmentDto
+    {
+        [Range(100, 30000, ErrorMessage = "Khối lượng từ 100 g đến 30 kg.")]
+        public int WeightGram { get; set; } = 1000;
+
+        // Cho phép đơn Meetup chuyển chiều trả sang GHN nếu người thuê bận
+        public bool SwitchToGhn { get; set; }
+
+        // Địa chỉ gửi trả (nếu người thuê muốn ghi rõ nơi shipper GHN đến lấy)
+        public string? FromAddress { get; set; }
+    }
+
     // Thông tin gửi sang GHN để tạo vận đơn
     public class ShipmentRequest
     {
         public string ClientOrderCode { get; set; } = string.Empty;
+        public string? FromName { get; set; }
+        public string? FromPhone { get; set; }
+        public string? FromAddress { get; set; }
+        public int? FromDistrictId { get; set; }
+        public string? FromWardCode { get; set; }
         public string ToName { get; set; } = string.Empty;
         public string ToPhone { get; set; } = string.Empty;
         public string ToAddress { get; set; } = string.Empty;
@@ -63,6 +81,14 @@ namespace RentMate.Service.DTOs.Shipping
         public decimal? ShippingFee { get; set; }
         public DateTime? ExpectedDeliveryAt { get; set; }
         public string? ShipToText { get; set; }
+
+        // Thông tin chiều trả về (GHN hoặc Meetup)
+        public string ReturnDeliveryMethod { get; set; } = string.Empty;
+        public string? ReturnOrderCode { get; set; }
+        public string? ReturnStatusText { get; set; }
+        public decimal? ReturnShippingFee { get; set; }
+        public DateTime? ReturnPickedAt { get; set; }
+        public DateTime? ReturnDeliveredAt { get; set; }
 
         // Không gọi được GHN lúc này thì vẫn trả các mốc của RentMate, kèm câu báo
         public string? Warning { get; set; }

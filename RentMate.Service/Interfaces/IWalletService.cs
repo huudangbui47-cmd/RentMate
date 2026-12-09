@@ -24,6 +24,9 @@ namespace RentMate.Service.Interfaces
 
         Task<WalletTransactionDto> CreateWithdrawAsync(string userId, decimal amount);
 
+        // Thanh toán toàn bộ khoản nợ bồi thường vượt tiền cọc từ số dư khả dụng trong ví
+        Task<WalletSummaryDto> PayPenaltyAsync(string userId, string ipAddress);
+
         // ===== Xác nhận nạp: dùng chung cho admin duyệt tay và webhook (sau này) =====
         Task ConfirmDepositAsync(string code, decimal receivedAmount, string? processedByUserId);
 

@@ -55,6 +55,7 @@ namespace RentMate.Service.Services
                 Balance = balance,
                 PendingWithdrawAmount = pendingWithdraw,
                 AvailableBalance = balance - pendingWithdraw,
+                UnpaidPenaltyAmount = user.UnpaidPenaltyAmount,
                 HasBankInfo = HasBankInfo(user),
                 BankName = user.BankName,
                 BankAccountName = user.BankAccountName,
@@ -108,6 +109,26 @@ namespace RentMate.Service.Services
             {
                 throw new InvalidOperationException(
                     $"Bạn đang có {settings.MaxPendingDeposits} yêu cầu nạp chờ duyệt. Hãy chuyển khoản theo mã đã tạo hoặc chờ quản trị viên xử lý.");
+            }
+
+            // Chống bấm đúp nhiều lần khi máy lag: chặn tạo trùng yêu cầu nạp tay cùng số tiền trong 15 giây
+            if (note != VnPayService.OnlineNote)
+            {
+                var recentCutoff = DateTime.UtcNow.AddSeconds(-15);
+                bool duplicateDeposit = await _unitOfWork.WalletTransactions
+                    .BuildQuery(w =>
+                        w.UserId == userId &&
+                        w.Type == WalletTransactionType.Deposit &&
+                        w.Status == WalletTransactionStatus.Pending &&
+                        w.Amount == amount &&
+                        (w.Note == null || w.Note != VnPayService.OnlineNote) &&
+                        w.CreatedAt >= recentCutoff)
+                    .AnyAsync();
+
+                if (duplicateDeposit)
+                {
+                    throw new InvalidOperationException("Yêu cầu nạp tiền này vừa được gửi, vui lòng không bấm nhiều lần.");
+                }
             }
 
             var transaction = new WalletTransaction
@@ -272,11 +293,49 @@ namespace RentMate.Service.Services
                 throw new InvalidOperationException("Vui lòng nhập thông tin ngân hàng trước khi rút tiền.");
             }
 
+            // Chống tẩu tán số dư: chặn rút tiền nếu còn nợ bồi thường hoặc đang thuê đơn quá hạn / chờ kiểm tra / tranh chấp
+            if (user.UnpaidPenaltyAmount > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Bạn đang có khoản nợ bồi thường {NotificationService.Money(user.UnpaidPenaltyAmount)} chưa thanh toán. Vui lòng thanh toán nợ bồi thường trong Ví trước khi rút tiền.");
+            }
+
+            bool hasBlockingRental = await _unitOfWork.Rentals
+                .BuildQuery(r =>
+                    r.RenterId == userId &&
+                    (r.Status == RentalStatus.Overdue ||
+                     r.Status == RentalStatus.Returned ||
+                     r.Status == RentalStatus.DamageClaimed ||
+                     r.Status == RentalStatus.Disputed))
+                .AnyAsync();
+
+            if (hasBlockingRental)
+            {
+                throw new InvalidOperationException(
+                    "Bạn đang có đơn thuê quá hạn, đang kiểm tra trả đồ hoặc tranh chấp. Cần hoàn tất kiểm tra đơn thuê trước khi rút tiền.");
+            }
+
             // Serializable: 2 yêu cầu rút gửi cùng lúc không cùng qua được bước kiểm tra số dư
             await _unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable);
 
             try
             {
+                // Chống bấm đúp nhiều lần khi máy lag: chặn gửi trùng yêu cầu rút cùng số tiền trong 15 giây
+                var recentCutoff = DateTime.UtcNow.AddSeconds(-15);
+                bool duplicateWithdraw = await _unitOfWork.WalletTransactions
+                    .BuildQuery(w =>
+                        w.UserId == userId &&
+                        w.Type == WalletTransactionType.Withdraw &&
+                        w.Status == WalletTransactionStatus.Pending &&
+                        w.Amount == -amount &&
+                        w.CreatedAt >= recentCutoff)
+                    .AnyAsync();
+
+                if (duplicateWithdraw)
+                {
+                    throw new InvalidOperationException("Yêu cầu rút tiền này vừa được gửi, vui lòng không bấm nhiều lần.");
+                }
+
                 var (balance, pendingWithdraw) = await GetBalanceAsync(userId);
 
                 if (amount > balance - pendingWithdraw)
@@ -310,6 +369,71 @@ namespace RentMate.Service.Services
                 await _unitOfWork.RollbackTransactionAsync();
                 throw;
             }
+        }
+
+        // =========================
+        // THANH TOÁN NỢ BỒI THƯỜNG VƯỢT CỌC TỪ VÍ
+        // =========================
+        public async Task<WalletSummaryDto> PayPenaltyAsync(string userId, string ipAddress)
+        {
+            var user = await _userManager.FindByIdAsync(userId)
+                ?? throw new ArgumentException("Tài khoản không tồn tại.");
+
+            decimal penalty = user.UnpaidPenaltyAmount;
+            if (penalty <= 0)
+                throw new InvalidOperationException("Bạn hiện không có khoản nợ bồi thường nào cần thanh toán.");
+
+            await _unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable);
+            try
+            {
+                var (balance, pendingWithdraw) = await GetBalanceAsync(userId);
+                decimal available = balance - pendingWithdraw;
+
+                if (available < penalty)
+                {
+                    throw new InvalidOperationException(
+                        $"Số dư khả dụng ({NotificationService.Money(available)}) không đủ để thanh toán khoản nợ bồi thường {NotificationService.Money(penalty)}. Vui lòng nạp thêm tiền vào Ví.");
+                }
+
+                await _unitOfWork.WalletTransactions.AddAsync(new WalletTransaction
+                {
+                    UserId = userId,
+                    Amount = -penalty,
+                    Type = WalletTransactionType.PenaltyPayment,
+                    Status = WalletTransactionStatus.Completed,
+                    Note = "Thanh toán khoản nợ bồi thường vượt tiền cọc",
+                    ProcessedAt = DateTime.UtcNow
+                });
+
+                user.UnpaidPenaltyAmount = 0;
+                var updateResult = await _userManager.UpdateAsync(user);
+                if (!updateResult.Succeeded)
+                    throw new InvalidOperationException(string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+
+                await _auditLogService.RecordAsync(
+                    "PayPenalty",
+                    "ApplicationUser",
+                    user.Id,
+                    $"Khách thanh toán khoản nợ bồi thường {NotificationService.Money(penalty)} từ số dư Ví.",
+                    ipAddress,
+                    user.Id);
+
+                await _notificationService.AddAsync(
+                    userId,
+                    NotificationType.Wallet,
+                    "Đã thanh toán nợ bồi thường",
+                    $"Bạn đã thanh toán đủ {NotificationService.Money(penalty)} nợ bồi thường từ Ví. Tài khoản đã có thể tiếp tục thuê đồ và rút tiền bình thường.");
+
+                await _unitOfWork.SaveChangesAsync();
+                await _unitOfWork.CommitTransactionAsync();
+            }
+            catch
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                throw;
+            }
+
+            return await GetSummaryAsync(userId);
         }
 
         // =========================
@@ -366,7 +490,14 @@ namespace RentMate.Service.Services
                     UserEmail = w.User.Email,
                     BankName = w.User.BankName,
                     BankAccountNumber = w.User.BankAccountNumber,
-                    BankAccountName = w.User.BankAccountName
+                    BankAccountName = w.User.BankAccountName,
+                    UnpaidPenaltyAmount = w.User.UnpaidPenaltyAmount,
+                    ActiveRentalCount = w.User.Rentals.Count(r =>
+                        r.Status == RentalStatus.Rented ||
+                        r.Status == RentalStatus.Overdue ||
+                        r.Status == RentalStatus.Returned ||
+                        r.Status == RentalStatus.DamageClaimed ||
+                        r.Status == RentalStatus.Disputed)
                 })
                 .ToListAsync();
 

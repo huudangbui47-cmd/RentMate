@@ -16,7 +16,11 @@ namespace RentMate.Core.ViewModels
 
         public decimal DepositAmount { get; set; }
 
-        public decimal HeldAmount => TotalPrice + DepositAmount;
+        public decimal ShippingFee { get; set; }
+
+        public decimal PendingExtensionAmount { get; set; }
+
+        public decimal HeldAmount => TotalPrice + DepositAmount + ShippingFee + PendingExtensionAmount;
 
         public RentalStatus Status { get; set; }
 
@@ -26,11 +30,26 @@ namespace RentMate.Core.ViewModels
 
         public string? DisputeReason { get; set; }
 
+        public string? DisputeType { get; set; }
+
+        public bool HasSuspectedSwap { get; set; }
+
         public string? ResolutionNote { get; set; }
 
         public DateTime UpdatedAt { get; set; }
 
         public bool HasConflict => Status == RentalStatus.Disputed || Status == RentalStatus.DamageClaimed;
+
+        public string DisputeTypeText => DisputeType switch
+        {
+            "SuspectedSwap" => "Nghi tráo / giao sai đồ",
+            "DeliveryRejected" => "Từ chối nhận hàng",
+            "HiddenDefect" => "Báo lỗi ẩn khung giờ vàng",
+            "DamageClaim" => "Khiếu nại bồi thường",
+            "ReturnNotReceived" => "Chủ đồ báo chưa nhận lại đồ",
+            "SilentOwnerReturn" => "Chủ đồ im lặng quá hạn trả đồ",
+            _ => HasSuspectedSwap ? "Nghi tráo / giao sai đồ" : "Mâu thuẫn đơn thuê"
+        };
 
         public string StatusText => Status switch
         {

@@ -9,6 +9,7 @@ class WalletSummary {
   final num balance;
   final num availableBalance;
   final num pendingWithdrawAmount;
+  final num unpaidPenaltyAmount;
   final bool hasBankInfo;
   final String? bankName;
   final String? bankAccountName;
@@ -18,6 +19,7 @@ class WalletSummary {
     : balance = (j['balance'] ?? 0) as num,
       availableBalance = (j['availableBalance'] ?? 0) as num,
       pendingWithdrawAmount = (j['pendingWithdrawAmount'] ?? 0) as num,
+      unpaidPenaltyAmount = (j['unpaidPenaltyAmount'] ?? 0) as num,
       hasBankInfo = (j['hasBankInfo'] ?? false) as bool,
       bankName = j['bankName'] as String?,
       bankAccountName = j['bankAccountName'] as String?,
@@ -73,6 +75,7 @@ Map<String, String> get walletTypeLabels => {
   'DepositRefund': tr('Hoàn tiền cọc'),
   'Compensation': tr('Tiền bồi thường'),
   'Refund': tr('Hoàn tiền đơn hủy'),
+  'PenaltyPayment': tr('Thanh toán nợ bồi thường'),
 };
 
 Map<String, String> get walletStatusLabels => {
@@ -132,5 +135,15 @@ class WalletService {
       body: jsonEncode({'amount': amount}),
     );
     checkResponse(res);
+  }
+
+  /// Thanh toán toàn bộ khoản nợ bồi thường vượt cọc từ số dư khả dụng trong ví.
+  Future<WalletSummary> payPenalty() async {
+    final res = await http.post(
+      _url('/pay-penalty'),
+      headers: await AuthService().authHeaders(),
+    );
+    checkResponse(res);
+    return WalletSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 }

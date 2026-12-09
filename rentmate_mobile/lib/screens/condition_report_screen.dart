@@ -1,14 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/condition_report_service.dart';
+import '../services/config_service.dart';
 import '../services/item_service.dart';
 import '../services/rental_service.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/kit.dart';
+import '../widgets/policy_sheet.dart';
 import '../l10n/l10n.dart';
 
 /// Xem biên bản của một đơn; chủ đồ chụp ảnh lập biên bản, AI nhận xét ảnh.
@@ -29,50 +32,90 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    AppConfig.load().whenComplete(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
     _description.dispose();
     super.dispose();
   }
 
-  // Loại biên bản được lập lúc này, theo kiểm tra trong ConditionReportService.cs.
-  // Chủ đồ: lúc giao + lúc nhận lại. Người thuê: lúc nhận (sau khi chủ đồ đã chụp lúc giao).
+  // Loại biên bản được lập lúc này, thống nhất 2 lần cho Meetup và 4 lần cho GHN:
+  // - Meetup (2 biên bản): Người thuê chụp RenterReceived lúc nhận; Chủ đồ chụp AfterRental lúc nhận lại.
+  // - GHN (4 biên bản): Chủ đồ chụp BeforeRental → Người thuê chụp RenterReceived → Người thuê chụp RenterReturned → Chủ đồ chụp AfterRental.
   String? _typeToCreate(List<ConditionReport> existing) {
     final s = widget.rental.status;
+    final isGhn = widget.rental.isShipping;
+    final isReturnGhn = widget.rental.isReturnShipping;
     final has = existing.map((r) => r.reportType).toSet();
+
     if (!widget.isOwner) {
-      return s == 'WaitingForPickup' && has.contains('BeforeRental') && !has.contains('RenterReceived')
-          ? 'RenterReceived'
-          : null;
+      if (s == 'WaitingForPickup' && !has.contains('RenterReceived')) {
+        if (!isGhn || has.contains('BeforeRental')) return 'RenterReceived';
+      }
+      if (isReturnGhn && (s == 'Rented' || s == 'Overdue') && !has.contains('RenterReturned')) {
+        return 'RenterReturned';
+      }
+      return null;
     }
-    if ((s == 'Approved' || s == 'WaitingForPickup') && !has.contains('BeforeRental')) return 'BeforeRental';
+
+    if (isGhn && (s == 'Approved' || s == 'WaitingForPickup') && !has.contains('BeforeRental')) {
+      return 'BeforeRental';
+    }
     if (s == 'Returned' && !has.contains('AfterRental')) return 'AfterRental';
     return null;
   }
 
-  Future<void> _pickImages() async {
-    final source = await pickImageSource(context);
-    if (source == null) return;
-
+  /// Bắt buộc chụp trực tiếp bằng Camera để chống lấy ảnh cũ từ thư viện.
+  Future<void> _capturePhoto() async {
+    if (_images.length >= maxReportImages) {
+      showSnack(context, tr('Đã đạt tối đa {0} ảnh cho biên bản này', [maxReportImages]));
+      return;
+    }
     // Thu nhỏ ảnh trước khi gửi: Api nhận JPG/PNG tối đa 2MB, nhẹ RAM và AI đọc nhanh hơn
     const maxSide = 1200.0;
     const quality = 75;
-    final remaining = maxReportImages - _images.length;
     try {
-      final picker = ImagePicker();
-      final files = source == ImageSource.gallery
-          ? await picker.pickMultiImage(
-              maxWidth: maxSide,
-              maxHeight: maxSide,
-              imageQuality: quality,
-              limit: remaining >= 2 ? remaining : null,
-            )
-          : [?await picker.pickImage(source: source, maxWidth: maxSide, maxHeight: maxSide, imageQuality: quality)];
-      if (files.isEmpty || !mounted) return;
-      if (files.length > remaining) {
-        showSnack(context, tr('Chỉ thêm được {0} ảnh nữa, đã bỏ bớt ảnh thừa', [remaining]));
-      }
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+        imageQuality: quality,
+      );
+      if (file == null || !mounted) return;
       setState(() {
-        _images.addAll(files.take(remaining));
+        _images.add(file);
+      });
+    } catch (e) {
+      if (mounted) showSnack(context, tr('Không mở được camera: {0}', [errorText(e)]), error: true);
+    }
+  }
+
+  /// Chỉ hiển thị ở chế độ Debug để chọn ảnh mẫu trên máy ảo (bản Release 100% bắt buộc dùng Camera).
+  Future<void> _pickDemoGallery() async {
+    if (!kDebugMode || _saving) return;
+    final remaining = maxReportImages - _images.length;
+    if (remaining <= 0) {
+      showSnack(context, tr('Đã đạt tối đa {0} ảnh cho biên bản này', [maxReportImages]));
+      return;
+    }
+    const maxSide = 1200.0;
+    const quality = 75;
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+        imageQuality: quality,
+      );
+      if (file == null || !mounted) return;
+      setState(() {
+        _images.add(file);
       });
     } catch (e) {
       if (mounted) showSnack(context, tr('Không mở được ảnh: {0}', [errorText(e)]), error: true);
@@ -80,8 +123,9 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   }
 
   Future<void> _submit(String type) async {
+    if (_saving) return;
     if (_images.isEmpty) {
-      showSnack(context, tr('Chụp ít nhất 1 ảnh món đồ'), error: true);
+      showSnack(context, tr('Chụp ít nhất 1 ảnh món đồ bằng Camera'), error: true);
       return;
     }
     setState(() {
@@ -96,15 +140,19 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
         images: _images,
       );
       if (!mounted) return;
+      if (report.suspectedSwap) {
+        showSnack(
+          context,
+          tr('Đã lưu biên bản làm bằng chứng! AI nghi ngờ giao sai / tráo hàng nên đơn đã tự động chuyển Tranh chấp và khóa tiền tạm giữ chờ Admin phân xử.'),
+          error: true,
+        );
+        Navigator.of(context).pop(true);
+        return;
+      }
       final next = switch (type) {
-        'BeforeRental' =>
-          widget.rental.isShipping
-              ? tr('Giờ bấm "Gửi hàng GHN".')
-              : tr('Khi giao đồ, người thuê sẽ chụp ảnh đối chiếu.'),
-        'RenterReceived' =>
-          report.aiSameItem == false
-              ? tr('AI thấy đồ có thể KHÁC tin đăng, hãy kiểm tra kỹ trước khi bấm "Đã nhận đồ".')
-              : tr('Đúng đồ thì bấm "Đã nhận đồ".'),
+        'BeforeRental' => tr('Giờ bấm "Gửi hàng GHN".'),
+        'RenterReceived' => tr('Đúng đồ thì bấm "Đã nhận đồ".'),
+        'RenterReturned' => tr('Giờ đóng gói gửi trả GHN và bấm "Đã trả đồ".'),
         _ => tr('Giờ bấm "Hoàn tất" để chốt tiền cọc.'),
       };
       showSnack(
@@ -126,7 +174,16 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: RcAppBar(title: Text(tr('Biên bản'))),
+      appBar: RcAppBar(
+        title: Text(tr('Biên bản')),
+        actions: [
+          IconButton(
+            tooltip: tr('Quy định bồi thường'),
+            icon: const Icon(Icons.gavel_rounded, size: 22),
+            onPressed: () => showRentalPolicySheet(context, initialTab: 2),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<ConditionReport>>(
         future: _future,
         builder: (context, snap) {
@@ -143,7 +200,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
           final type = _typeToCreate(reports);
           final r = widget.rental;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+            padding: const EdgeInsets.fromLTRB(pagePadding, 12, pagePadding, 24),
             children: [
               // Món đồ của đơn trong khối trắng
               RcCard(
@@ -157,12 +214,19 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              RentalPolicyBannerButton(
+                initialTab: 2,
+                subtitle: tr('Xem khung bồi thường & miễn trừ hao mòn tự nhiên'),
+              ),
+              const SizedBox(height: 12),
               if (reports.isEmpty && type == null)
                 RcCard(
                   child: EmptyView(
                     icon: Icons.fact_check_outlined,
                     title: tr('Chưa có biên bản'),
-                    subtitle: tr('Chủ đồ chụp lúc giao, người thuê chụp lúc nhận, chủ đồ chụp lúc nhận lại.'),
+                    subtitle: r.isShipping
+                        ? tr('Đơn GHN gồm 4 biên bản: Chủ đồ giao → Người thuê nhận → Người thuê đóng gói trả → Chủ đồ nhận lại.')
+                        : tr('Đơn gặp trực tiếp gồm 2 biên bản: Người thuê chụp lúc nhận và Chủ đồ chụp lúc nhận lại.'),
                   ),
                 ),
               for (final r in reports) _reportCard(r),
@@ -179,6 +243,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   }
 
   Widget _reportCard(ConditionReport r) {
+    final isRenterReport = r.reportType == 'RenterReceived' || r.reportType == 'RenterReturned';
     return RcCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
@@ -187,12 +252,24 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(reportTypeLabels[r.reportType] ?? r.reportType, style: kText(17, FontWeight.w400))),
+              Expanded(child: Text(reportTypeLabels[r.reportType] ?? r.reportType, style: kText(16, FontWeight.w600))),
               Text(fmtDateTime(r.createdAt), style: kSub12),
             ],
           ),
+          if (r.suspectedSwap) ...[
+            const SizedBox(height: 10),
+            NoticeBox(
+              tr('⚠ Cảnh báo nghi tráo / giao sai đồ · Biên bản đã lưu làm bằng chứng và đơn đã khóa tiền tạm giữ chờ Admin phân xử.'),
+              color: AppColors.error,
+            ),
+          ],
           const SizedBox(height: 10),
-          Text(tr('Chủ đồ ghi: {0}', [conditionLabels[r.condition] ?? r.condition]), style: kText(14, FontWeight.w400)),
+          Text(
+            isRenterReport
+                ? tr('Người thuê ghi: {0}', [conditionLabels[r.condition] ?? r.condition])
+                : tr('Chủ đồ ghi: {0}', [conditionLabels[r.condition] ?? r.condition]),
+            style: kText(14, FontWeight.w400),
+          ),
           if (r.description.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(r.description, style: const TextStyle(color: AppColors.muted, height: 1.45)),
@@ -252,27 +329,77 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
       const SizedBox(height: 12),
       NoticeBox(switch (type) {
         'BeforeRental' => tr(
-          'Chụp rõ các mặt của món đồ và phụ kiện. AI so với ảnh tin đăng và ghi lại khuyết điểm có sẵn để làm mốc.',
+          'Chụp rõ các mặt của món đồ, phụ kiện và lúc đóng gói gửi GHN. AI so với ảnh tin đăng để xác nhận đúng món.',
         ),
         'RenterReceived' => tr(
-          'Chụp món đồ bạn vừa nhận. AI so với ảnh tin đăng và ảnh chủ đồ chụp lúc giao: đồ khác món hoặc hư hỏng thì đừng bấm "Đã nhận đồ", hãy bấm "Từ chối nhận" để được hoàn tiền.',
+          'Chụp món đồ bạn vừa nhận. Nếu đồ khác món hoặc hư hỏng sẵn, biên bản vẫn được lưu làm bằng chứng hoặc bấm "Từ chối nhận hàng" để được hoàn tiền.',
+        ),
+        'RenterReturned' => tr(
+          'Chụp rõ tình trạng món đồ và đóng gói trước khi gửi trả GHN để bảo vệ bạn nếu phát sinh va đập trong quá trình vận chuyển.',
         ),
         _ => tr(
-          'Chụp cùng các góc như lúc giao. AI so với ảnh lúc người thuê nhận và gợi ý mức trừ cọc nếu có hư hỏng mới.',
+          'Chụp cùng các góc như lúc giao. AI đối chiếu với ảnh mốc, miễn trừ hao mòn tự nhiên (0đ) và chỉ gợi ý mức trừ cọc nếu có hư hỏng mới rõ rệt.',
         ),
       }),
-      const SizedBox(height: 24),
-      SectionTitle(tr('Ảnh món đồ'), actionText: '${_images.length}/$maxReportImages'),
+      const SizedBox(height: 12),
+      // Hộp hướng dẫn chống tráo linh kiện & bắt buộc dùng Camera trực tiếp
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.accentSoft,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.camera_alt_rounded, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('Hướng dẫn chụp ảnh bằng chứng (Chỉ dùng Camera)'),
+                    style: kText(13.5, FontWeight.w600, color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tr('• Chụp trực tiếp tại hiện trường (chặn lấy ảnh cũ từ Thư viện).'),
+              style: kText(12.5, FontWeight.w400, color: AppColors.ink, lh: 18),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              tr('• Nên chụp ít nhất 1 ảnh thiết bị đang bật sáng màn hình / lên nguồn.'),
+              style: kText(12.5, FontWeight.w400, color: AppColors.ink, lh: 18),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              tr('• Chụp rõ số Serial, tem ốc và đầy đủ phụ kiện (nếu có) để chống tráo linh kiện.'),
+              style: kText(12.5, FontWeight.w400, color: AppColors.ink, lh: 18),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      SectionTitle(tr('Ảnh chụp trực tiếp'), actionText: '${_images.length}/$maxReportImages'),
       const SizedBox(height: 12),
       if (_images.isEmpty)
         DashedBox(
-          onTap: _saving ? null : _pickImages,
+          onTap: _saving ? null : _capturePhoto,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_upload_outlined, size: 48, color: AppColors.primary),
+              const Icon(Icons.camera_alt_outlined, size: 44, color: AppColors.primary),
               const SizedBox(height: 10),
-              Text(tr('Bấm để chụp hoặc chọn ảnh'), style: const TextStyle(color: AppColors.muted)),
+              Text(tr('Bấm để chụp ảnh bằng Camera'), style: kText(14, FontWeight.w600, color: AppColors.primary)),
+              const SizedBox(height: 4),
+              Text(
+                tr('Chỉ nhận ảnh chụp trực tiếp, không chọn từ thư viện'),
+                style: kText(12, FontWeight.w400, color: AppColors.muted),
+              ),
             ],
           ),
         )
@@ -311,12 +438,24 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
                 width: 96,
                 child: DashedBox(
                   height: 96,
-                  onTap: _saving ? null : _pickImages,
+                  onTap: _saving ? null : _capturePhoto,
                   child: const Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
                 ),
               ),
           ],
         ),
+      if (kDebugMode && _images.length < maxReportImages) ...[
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _saving ? null : _pickDemoGallery,
+          icon: const Icon(Icons.photo_library_outlined, size: 18),
+          label: Text(tr('[Test/Demo] Chọn ảnh có sẵn')),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.link,
+            side: const BorderSide(color: AppColors.border),
+          ),
+        ),
+      ],
       const SizedBox(height: 24),
       LabeledField(
         label: tr('Tình trạng theo bạn'),
@@ -367,13 +506,20 @@ class AiReviewBox extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.tint, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: r.aiSameItem == false ? AppColors.error.withValues(alpha: 0.08) : AppColors.accentSoft,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome, size: 18, color: scheme.primary),
+              Icon(
+                Icons.auto_awesome,
+                size: 18,
+                color: r.aiSameItem == false ? AppColors.error : AppColors.primary,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -382,7 +528,10 @@ class AiReviewBox extends StatelessWidget {
                         ? ' · ${conditionLabels[r.aiSuggestedCondition] ?? r.aiSuggestedCondition}'
                         : '',
                   ]),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: r.aiSameItem == false ? AppColors.error : AppColors.primary,
+                  ),
                 ),
               ),
             ],

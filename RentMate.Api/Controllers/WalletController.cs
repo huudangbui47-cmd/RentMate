@@ -81,6 +81,15 @@ namespace RentMate.Api.Controllers
                 Ok(await _walletService.CreateWithdrawAsync(GetUserId(), dto.Amount)));
         }
 
+        // POST api/wallet/pay-penalty (thanh toán nợ bồi thường vượt tiền cọc từ số dư Ví)
+        [HttpPost("pay-penalty")]
+        public async Task<IActionResult> PayPenalty()
+        {
+            string ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Không xác định";
+            return await Execute(async () =>
+                Ok(await _walletService.PayPenaltyAsync(GetUserId(), ipAddress)));
+        }
+
         // Duyệt nạp / rút: Admin làm trên trang quản trị (AdminSite > Nạp / rút tiền)
 
         // Tài khoản nhận tiền lấy từ trang Cài đặt hệ thống (service đã điền).

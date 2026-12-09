@@ -1,5 +1,11 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using RentMate.Core.Enums;
 using RentMate.Core.Interfaces.Persistence;
 using RentMate.Core.Models;
@@ -16,39 +22,112 @@ namespace RentMate.Service.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditLogService _auditLogService;
         private readonly IEmailService _emailService;
+        private readonly IMemoryCache _cache;
 
         // Mục đích riêng cho mã quên mật khẩu của khách (mã 6 số gửi qua email)
         private const string CustomerResetCodePurpose = "CustomerResetPasswordCode";
+
+        private sealed class RegisterOtpState
+        {
+            public string Code { get; init; } = string.Empty;
+            public int FailedAttempts { get; set; }
+        }
+
+        private static readonly Regex StrictEmailRegex = new(
+            @"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$",
+            RegexOptions.Compiled);
+
+        private static readonly Regex VietnamPhoneRegex = new(@"^0\d{9}$", RegexOptions.Compiled);
+
+        // Chặn các tên miền email ảo / email dùng một lần phổ biến để hạn chế tạo tài khoản rác
+        private static readonly HashSet<string> DisposableEmailDomains = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "tempmail.com", "temp-mail.org", "10minutemail.com", "10minutemail.net",
+            "guerrillamail.com", "guerrillamail.net", "guerrillamail.org", "sharklasers.com",
+            "mailinator.com", "yopmail.com", "yopmail.fr", "yopmail.net",
+            "trashmail.com", "dispostable.com", "getnada.com", "nada.email",
+            "maildrop.cc", "fakeinbox.com", "throwawaymail.com", "mohmal.com",
+            "emailondeck.com", "mintemail.com", "mailnesia.com", "mytemp.email",
+            "example.com", "test.com", "invalid.com"
+        };
 
         public AuthService(
             UserManager<ApplicationUser> userManager,
             RoleManager<IdentityRole> roleManager,
             IUnitOfWork unitOfWork,
             IAuditLogService auditLogService,
-            IEmailService emailService)
+            IEmailService emailService,
+            IMemoryCache cache)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _unitOfWork = unitOfWork;
             _auditLogService = auditLogService;
             _emailService = emailService;
+            _cache = cache;
         }
 
         // =========================
-        // REGISTER
+        // REGISTER + OTP EMAIL
         // =========================
+        public async Task SendRegisterCodeAsync(SendRegisterCodeDto dto)
+        {
+            string email = (dto.Email ?? string.Empty).Trim();
+            await ValidateRegistrationEmailAsync(email);
+
+            string phoneNumber = (dto.PhoneNumber ?? string.Empty).Trim();
+            if (!VietnamPhoneRegex.IsMatch(phoneNumber))
+                throw new ArgumentException("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.");
+
+            if (await _userManager.FindByEmailAsync(email) != null)
+                throw new ArgumentException("Email này đã được đăng ký.");
+
+            if (await _userManager.Users.AnyAsync(u => u.PhoneNumber == phoneNumber))
+                throw new ArgumentException("Số điện thoại này đã được đăng ký.");
+
+            string keyEmail = email.ToLowerInvariant();
+            string cooldownKey = $"reg_otp_cd:{keyEmail}";
+            if (_cache.TryGetValue(cooldownKey, out _))
+                throw new ArgumentException("Mã vừa được gửi. Vui lòng kiểm tra email hoặc đợi 1 phút rồi gửi lại.");
+
+            string code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+            string safeName = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(dto.FullName) ? "bạn" : dto.FullName.Trim());
+
+            string body =
+                $"<p>Xin chào {safeName},</p>" +
+                "<p>Mã xác nhận đăng ký tài khoản RentMate của bạn là:</p>" +
+                $"<p style=\"font-size:28px;font-weight:bold;letter-spacing:6px\">{code}</p>" +
+                "<p>Mã có hiệu lực trong 10 phút. Không chia sẻ mã này cho bất kỳ ai.</p>" +
+                "<p>Nếu bạn không thực hiện đăng ký trên RentMate, hãy bỏ qua email này.</p>";
+
+            // Gửi mail trước: lỗi SMTP thì ném InvalidOperationException để khách biết và không bị khóa 60s
+            await _emailService.SendAsync(email, "[RentMate] Mã xác nhận đăng ký tài khoản", body);
+
+            _cache.Set($"reg_otp:{keyEmail}", new RegisterOtpState { Code = code }, TimeSpan.FromMinutes(10));
+            _cache.Set(cooldownKey, true, TimeSpan.FromMinutes(1));
+        }
+
         public async Task RegisterAsync(RegisterDto dto)
         {
+            string email = (dto.Email ?? string.Empty).Trim();
+            await ValidateRegistrationEmailAsync(email);
+
+            string phoneNumber = (dto.PhoneNumber ?? string.Empty).Trim();
+            if (!VietnamPhoneRegex.IsMatch(phoneNumber))
+            {
+                throw new ArgumentException("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.");
+            }
+
+            VerifyRegisterOtp(email, dto.Code);
+
             var existingUser =
-                await _userManager.FindByEmailAsync(dto.Email);
+                await _userManager.FindByEmailAsync(email);
 
             if (existingUser != null)
             {
                 throw new ArgumentException(
                     "Email này đã được đăng ký.");
             }
-
-            string phoneNumber = dto.PhoneNumber.Trim();
 
             bool phoneExists = await _userManager.Users
                 .AnyAsync(u => u.PhoneNumber == phoneNumber);
@@ -62,9 +141,10 @@ namespace RentMate.Service.Services
             var user = new ApplicationUser
             {
                 FullName = dto.FullName.Trim(),
-                Email = dto.Email.Trim(),
-                UserName = dto.Email.Trim(),
-                PhoneNumber = dto.PhoneNumber.Trim(),
+                Email = email,
+                UserName = email,
+                PhoneNumber = phoneNumber,
+                EmailConfirmed = true,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
             };
@@ -109,6 +189,43 @@ namespace RentMate.Service.Services
             {
                 await _unitOfWork.RollbackTransactionAsync();
                 throw;
+            }
+
+            // Đăng ký xong xóa mã khỏi bộ nhớ tạm để không dùng lại được
+            string keyEmail = email.ToLowerInvariant();
+            _cache.Remove($"reg_otp:{keyEmail}");
+            _cache.Remove($"reg_otp_cd:{keyEmail}");
+        }
+
+        private void VerifyRegisterOtp(string email, string? rawCode)
+        {
+            string code = (rawCode ?? string.Empty).Trim();
+            if (!Regex.IsMatch(code, @"^\d{6}$"))
+                throw new ArgumentException("Mã xác nhận gồm 6 chữ số.");
+
+            string cacheKey = $"reg_otp:{email.ToLowerInvariant()}";
+            if (!_cache.TryGetValue<RegisterOtpState>(cacheKey, out var state) || state == null)
+                throw new ArgumentException("Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng gửi lại mã.");
+
+            if (state.FailedAttempts >= 5)
+            {
+                _cache.Remove(cacheKey);
+                throw new ArgumentException("Bạn nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
+            }
+
+            bool matched = CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(state.Code),
+                Encoding.UTF8.GetBytes(code));
+
+            if (!matched)
+            {
+                state.FailedAttempts++;
+                if (state.FailedAttempts >= 5)
+                {
+                    _cache.Remove(cacheKey);
+                    throw new ArgumentException("Bạn nhập sai mã quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
+                }
+                throw new ArgumentException("Mã xác nhận không đúng. Vui lòng kiểm tra lại.");
             }
         }
 
@@ -257,7 +374,15 @@ namespace RentMate.Service.Services
                 PhoneNumber = user.PhoneNumber,
                 Address = user.Address,
                 AvatarUrl = user.AvatarUrl,
-                CreatedAt = user.CreatedAt
+                CreatedAt = user.CreatedAt,
+                CitizenIdNumber = user.CitizenIdNumber,
+                CitizenIdFrontUrl = user.CitizenIdFrontUrl,
+                CitizenIdBackUrl = user.CitizenIdBackUrl,
+                IdentityStatus = user.IdentityStatus.ToString(),
+                IdentityRejectionReason = user.IdentityRejectionReason,
+                IdentityVerifiedAt = user.IdentityVerifiedAt,
+                UnpaidPenaltyAmount = user.UnpaidPenaltyAmount,
+                OwnerFaultCancelCount = user.OwnerFaultCancelCount
             };
         }
 
@@ -266,7 +391,10 @@ namespace RentMate.Service.Services
             var user = await _userManager.FindByIdAsync(userId)
                 ?? throw new ArgumentException("Tài khoản không tồn tại.");
 
-            string phoneNumber = dto.PhoneNumber.Trim();
+            string phoneNumber = (dto.PhoneNumber ?? string.Empty).Trim();
+
+            if (!VietnamPhoneRegex.IsMatch(phoneNumber))
+                throw new ArgumentException("Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.");
 
             if (await _userManager.Users.AnyAsync(u => u.Id != userId && u.PhoneNumber == phoneNumber))
                 throw new ArgumentException("Số điện thoại này đã được tài khoản khác sử dụng.");
@@ -297,7 +425,8 @@ namespace RentMate.Service.Services
                 UserId = user.Id,
                 FullName = user.FullName,
                 AvatarUrl = user.AvatarUrl,
-                CreatedAt = user.CreatedAt
+                CreatedAt = user.CreatedAt,
+                IsIdentityVerified = user.IdentityStatus == IdentityStatus.Verified
             };
         }
 
@@ -320,6 +449,59 @@ namespace RentMate.Service.Services
             await _unitOfWork.SaveChangesAsync();
 
             return oldAvatarUrl;
+        }
+
+        public async Task<(string? OldFrontUrl, string? OldBackUrl)> SubmitIdentityAsync(
+            string userId,
+            string citizenIdNumber,
+            string frontUrl,
+            string backUrl,
+            string ipAddress)
+        {
+            var user = await _userManager.FindByIdAsync(userId)
+                ?? throw new ArgumentException("Tài khoản không tồn tại.");
+
+            if (user.IdentityStatus == IdentityStatus.Verified)
+                throw new InvalidOperationException("Tài khoản của bạn đã xác thực CCCD thành công.");
+
+            if (user.IdentityStatus == IdentityStatus.Pending)
+                throw new InvalidOperationException("Hồ sơ CCCD của bạn đang chờ quản trị viên duyệt.");
+
+            string cccd = (citizenIdNumber ?? string.Empty).Trim();
+            if (!Regex.IsMatch(cccd, @"^\d{12}$"))
+                throw new ArgumentException("Số CCCD phải gồm đúng 12 chữ số.");
+
+            bool duplicate = await _userManager.Users
+                .AnyAsync(u => u.Id != userId && u.CitizenIdNumber == cccd);
+
+            if (duplicate)
+                throw new InvalidOperationException("Số CCCD này đã được đăng ký cho một tài khoản khác.");
+
+            string? oldFront = user.CitizenIdFrontUrl;
+            string? oldBack = user.CitizenIdBackUrl;
+
+            user.CitizenIdNumber = cccd;
+            user.CitizenIdFrontUrl = frontUrl;
+            user.CitizenIdBackUrl = backUrl;
+            user.IdentityStatus = IdentityStatus.Pending;
+            user.IdentityRejectionReason = null;
+            user.IdentityVerifiedAt = null;
+
+            var result = await _userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+                throw new ArgumentException(string.Join(" ", result.Errors.Select(e => e.Description)));
+
+            await _auditLogService.RecordAsync(
+                "SubmitIdentity",
+                "Customer",
+                user.Id,
+                $"Khách gửi hồ sơ xác thực CCCD ({cccd[..3]}******{cccd[^3..]}).",
+                ipAddress,
+                user.Id);
+
+            await _unitOfWork.SaveChangesAsync();
+
+            return (oldFront, oldBack);
         }
 
         // Đổi mật khẩu làm SecurityStamp thay đổi nên mọi token cũ (kể cả máy đang dùng) hết hiệu lực.
@@ -415,6 +597,44 @@ namespace RentMate.Service.Services
             await _auditLogService.RecordAsync("CustomerResetPassword", "Customer", user.Id, "Khách đặt lại mật khẩu bằng mã gửi qua email.", ipAddress, user.Id);
 
             await _unitOfWork.SaveChangesAsync();
+        }
+
+        private static async Task ValidateRegistrationEmailAsync(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email)
+                || !StrictEmailRegex.IsMatch(email)
+                || email.Contains("..")
+                || email.StartsWith('.')
+                || email.Split('@')[0].EndsWith('.'))
+            {
+                throw new ArgumentException("Email không đúng định dạng (vd. ten@gmail.com).");
+            }
+
+            string domain = email.Split('@')[1].ToLowerInvariant();
+
+            if (DisposableEmailDomains.Contains(domain))
+            {
+                throw new ArgumentException("Không hỗ trợ email tạm / email rác. Vui lòng dùng email thật.");
+            }
+
+            // Kiểm tra tên miền có thực sự tồn tại trên DNS (chặn lỗi gõ nhầm như gmail.c, gmail.con, domain ảo...)
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2.5));
+                await Dns.GetHostEntryAsync(domain, cts.Token);
+            }
+            catch (SocketException ex) when (ex.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
+            {
+                throw new ArgumentException("Tên miền email không tồn tại hoặc không thể nhận thư. Vui lòng kiểm tra lại.");
+            }
+            catch (OperationCanceledException)
+            {
+                // Mạng chậm / timeout DNS: không chặn oan người dùng thật
+            }
+            catch (SocketException)
+            {
+                // Lỗi mạng tạm thời phía máy chủ: không chặn oan người dùng thật
+            }
         }
 
         private async Task<AuthenticatedUser> ToAuthenticatedUserAsync(ApplicationUser user)

@@ -42,6 +42,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_svg: ^2.5.0
+  cached_network_image: ^4.0.3
 
 dev_dependencies:
   flutter_test:

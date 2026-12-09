@@ -135,23 +135,50 @@
                         </td>
                         <td class="text-end text-nowrap">
                             <div class="fw-semibold">@item.HeldAmount.ToString("N0") đ</div>
-                            <small class="text-muted">Thuê @item.TotalPrice.ToString("N0") · Cọc @item.DepositAmount.ToString("N0")</small>
+                            <small class="text-muted">
+                                Thuê @item.TotalPrice.ToString("N0") · Cọc @item.DepositAmount.ToString("N0")@(item.ShippingFee > 0 ? $" · Ship {item.ShippingFee:N0}" : "")@(item.PendingExtensionAmount > 0 ? $" · Gia hạn {item.PendingExtensionAmount:N0}" : "")
+                            </small>
                         </td>
                         <td>
-                            <span class="admin-badge @BadgeClass(item.Status)">@item.StatusText</span>
+                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                                <span class="admin-badge @BadgeClass(item.Status)">@item.StatusText</span>
+                                @if (item.HasSuspectedSwap || item.DisputeType == "SuspectedSwap")
+                                {
+                                    <span class="admin-badge admin-badge-danger">⚠ Nghi tráo / sai đồ</span>
+                                }
+                                else if (item.DisputeType == "DeliveryRejected")
+                                {
+                                    <span class="admin-badge admin-badge-danger">Từ chối nhận hàng</span>
+                                }
+                                else if (item.DisputeType == "HiddenDefect")
+                                {
+                                    <span class="admin-badge admin-badge-warning">Lỗi ẩn khung giờ vàng</span>
+                                }
+                                else if (item.DisputeType == "ReturnNotReceived")
+                                {
+                                    <span class="admin-badge admin-badge-danger">Chưa nhận lại đồ</span>
+                                }
+                                else if (item.DisputeType == "SilentOwnerReturn")
+                                {
+                                    <span class="admin-badge admin-badge-warning">Chủ đồ im lặng quá hạn</span>
+                                }
+                            </div>
                             @if (item.HasConflict)
                             {
-                                <div class="mt-1 small">
-                                    <strong>Chủ đồ đòi phạt:</strong> <span class="text-danger fw-semibold">@item.DamageAmount.ToString("N0") đ</span>
-                                    <span class="text-muted">(hoàn khách @refundIfApproved.ToString("N0") đ)</span>
-                                </div>
+                                @if (item.DamageAmount > 0)
+                                {
+                                    <div class="mt-1 small">
+                                        <strong>Chủ đồ đòi phạt:</strong> <span class="text-danger fw-semibold">@item.DamageAmount.ToString("N0") đ</span>
+                                        <span class="text-muted">(hoàn khách @refundIfApproved.ToString("N0") đ)</span>
+                                    </div>
+                                }
                                 @if (!string.IsNullOrWhiteSpace(item.DamageNote))
                                 {
                                     <div><small class="text-muted">Lý do chủ đồ: @item.DamageNote</small></div>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(item.DisputeReason))
                                 {
-                                    <div><small class="text-danger">Khiếu nại của khách: @item.DisputeReason</small></div>
+                                    <div><small class="text-danger">Khiếu nại / Tranh chấp: @item.DisputeReason</small></div>
                                 }
                             }
                             else if (!string.IsNullOrWhiteSpace(item.ResolutionNote))
@@ -160,10 +187,10 @@
                             }
                         </td>
                         <td class="text-end text-nowrap">
-                            <a asp-controller="Rental" asp-action="Details" asp-route-id="@item.RentalId" class="btn btn-sm btn-outline-secondary">
-                                Chi tiết
+                            <a asp-controller="Rental" asp-action="Details" asp-route-id="@item.RentalId" class="btn btn-sm @(item.HasConflict && item.DamageAmount <= 0 ? "btn-danger" : "btn-outline-secondary")">
+                                @(item.HasConflict && item.DamageAmount <= 0 ? "Phân xử ngay" : "Chi tiết")
                             </a>
-                            @if (item.HasConflict)
+                            @if (item.HasConflict && item.DamageAmount > 0)
                             {
                                 <form asp-action="ApprovePenalty"
                                       asp-route-id="@item.RentalId"

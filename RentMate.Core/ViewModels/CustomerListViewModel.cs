@@ -1,9 +1,13 @@
+using RentMate.Core.Enums;
+
 namespace RentMate.Core.ViewModels
 {
     public class CustomerListViewModel
     {
         public string? SearchTerm { get; set; }
         public bool? IsActive { get; set; }
+        public IdentityStatus? IdentityStatus { get; set; }
+        public int PendingIdentityCount { get; set; }
 
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;

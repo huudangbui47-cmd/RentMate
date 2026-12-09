@@ -11,7 +11,8 @@ namespace RentMate.Data.Configurations.Settings
             builder.Property(s => s.Id).HasColumnName("SystemSettingId");
 
             builder.Property(s => s.Key).HasMaxLength(100).IsRequired();
-            builder.Property(s => s.Value).HasMaxLength(500).IsRequired();
+            // Cho phép lưu các văn bản Quy định cho thuê dài (nvarchar(max))
+            builder.Property(s => s.Value).IsRequired();
             builder.Property(s => s.UpdatedByUserId).HasMaxLength(450);
 
             builder.HasIndex(s => s.Key).IsUnique();

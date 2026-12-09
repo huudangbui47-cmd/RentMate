@@ -16,6 +16,10 @@
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <form asp-action="ImportDefaults" method="post">
+                <input type="hidden" name="returnLanguageId" value="@Model.LanguageId" />
+                <button type="submit" class="btn btn-outline-secondary">Đồng bộ câu chữ từ app</button>
+            </form>
             @if (autoTranslate && Model.MissingCount > 0)
             {
                 <form asp-action="AutoTranslate" asp-route-id="@Model.LanguageId" method="post"
@@ -45,13 +49,21 @@
         <input type="search" name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Tìm trong câu gốc hoặc bản dịch..." autocomplete="off" />
     </div>
     <div class="admin-filterbar">
+        <select name="group" class="form-select" onchange="this.form.submit()">
+            <option value="">Tất cả trang chức năng</option>
+            @foreach (var g in Model.AvailableGroups)
+            {
+                <option value="@g" selected="@(Model.Group == g)">@g</option>
+            }
+            <option value="__ungrouped__" selected="@(Model.Group == "__ungrouped__")">Chưa phân trang</option>
+        </select>
         <select name="filter" class="form-select" onchange="this.form.submit()">
-            <option value="">Tất cả câu</option>
+            <option value="">Tất cả trạng thái</option>
             <option value="missing" selected="@(Model.Filter == "missing")">Chưa dịch (@Model.MissingCount)</option>
             <option value="machine" selected="@(Model.Filter == "machine")">AI dịch, chưa xem lại (@Model.MachineCount)</option>
         </select>
         <button type="submit" class="btn btn-outline-primary">Lọc</button>
-        @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || !string.IsNullOrEmpty(Model.Filter))
+        @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || !string.IsNullOrEmpty(Model.Filter) || !string.IsNullOrEmpty(Model.Group))
         {
             <a asp-action="Translations" asp-route-id="@Model.LanguageId" class="admin-clear-link">Xóa lọc</a>
         }
@@ -62,6 +74,7 @@
     <input type="hidden" name="id" value="@Model.LanguageId" />
     <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
     <input type="hidden" name="filter" value="@Model.Filter" />
+    <input type="hidden" name="group" value="@Model.Group" />
     <input type="hidden" name="page" value="@Model.Page" />
 
     <div class="card admin-table-card">
@@ -124,6 +137,7 @@
         <input type="hidden" name="textId" value="@item.TextResourceId" />
         <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
         <input type="hidden" name="filter" value="@Model.Filter" />
+        <input type="hidden" name="group" value="@Model.Group" />
         <input type="hidden" name="page" value="@Model.Page" />
     </form>
 }
@@ -134,18 +148,18 @@
     <nav aria-label="Phân trang" class="d-flex flex-wrap gap-2 justify-content-center mt-3">
         @if (from > 1)
         {
-            <a asp-action="Translations" asp-route-id="@Model.LanguageId" asp-route-page="1" asp-route-searchTerm="@Model.SearchTerm" asp-route-filter="@Model.Filter" class="btn btn-outline-primary">1</a>
+            <a asp-action="Translations" asp-route-id="@Model.LanguageId" asp-route-page="1" asp-route-searchTerm="@Model.SearchTerm" asp-route-filter="@Model.Filter" asp-route-group="@Model.Group" class="btn btn-outline-primary">1</a>
             <span class="align-self-center">…</span>
         }
         @for (int i = from; i <= to; i++)
         {
-            <a asp-action="Translations" asp-route-id="@Model.LanguageId" asp-route-page="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-filter="@Model.Filter"
+            <a asp-action="Translations" asp-route-id="@Model.LanguageId" asp-route-page="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-filter="@Model.Filter" asp-route-group="@Model.Group"
                class="btn @(Model.Page == i ? "btn-primary" : "btn-outline-primary")" aria-current="@(Model.Page == i ? "page" : null)">@i</a>
         }
         @if (to < Model.TotalPages)
         {
             <span class="align-self-center">…</span>
-            <a asp-action="Translations" asp-route-id="@Model.LanguageId" asp-route-page="@Model.TotalPages" asp-route-searchTerm="@Model.SearchTerm" asp-route-filter="@Model.Filter" class="btn btn-outline-primary">@Model.TotalPages</a>
+            <a asp-action="Translations" asp-route-id="@Model.LanguageId" asp-route-page="@Model.TotalPages" asp-route-searchTerm="@Model.SearchTerm" asp-route-filter="@Model.Filter" asp-route-group="@Model.Group" class="btn btn-outline-primary">@Model.TotalPages</a>
         }
     </nav>
 }
@@ -166,8 +180,14 @@
                         <div class="form-text">Gõ đúng từng chữ, từng dấu câu như app đang hiện, vd. một thông báo lỗi từ máy chủ muốn dịch.</div>
                     </div>
                     <div>
-                        <label for="textNote" class="form-label">Ghi chú cho người dịch (không bắt buộc)</label>
-                        <input type="text" id="textNote" name="note" maxlength="500" class="form-control" autocomplete="off" />
+                        <label for="textNote" class="form-label">Trang chức năng / Ghi chú (không bắt buộc)</label>
+                        <input type="text" id="textNote" name="note" maxlength="500" list="textGroupSuggestions" class="form-control" placeholder="Vd. Trang chủ, Tên danh mục..." autocomplete="off" />
+                        <datalist id="textGroupSuggestions">
+                            @foreach (var g in Model.AvailableGroups)
+                            {
+                                <option value="@g"></option>
+                            }
+                        </datalist>
                     </div>
                 </div>
                 <div class="modal-footer">

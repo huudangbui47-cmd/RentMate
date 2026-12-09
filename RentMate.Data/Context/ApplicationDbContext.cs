@@ -22,6 +22,7 @@ namespace RentMate.Data.Context
         public DbSet<ConditionReportImage> ConditionReportImages { get; set; } = null!;
 
         public DbSet<Review> Reviews { get; set; } = null!;
+        public DbSet<ChatMessage> ChatMessages { get; set; } = null!;
         public DbSet<Notification> Notifications { get; set; } = null!;
 
         public DbSet<AuditLog> AuditLogs { get; set; } = null!;

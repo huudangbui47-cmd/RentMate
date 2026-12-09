@@ -9,6 +9,7 @@ namespace RentMate.Core.Enums
         DepositRefund = 5,  // Hoàn tiền cọc cho người thuê
         Compensation = 6,   // Chủ đồ nhận tiền bồi thường
         Refund = 7,         // Hoàn tiền khi đơn bị từ chối / hủy
-        PlatformWithdraw = 8 // Admin rút tiền phí sàn
+        PlatformWithdraw = 8, // Admin rút tiền phí sàn
+        PenaltyPayment = 9  // Thanh toán khoản nợ bồi thường vượt tiền cọc từ số dư ví
     }
 }

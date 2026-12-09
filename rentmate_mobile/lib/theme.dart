@@ -1,42 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-// Giao diện chuẩn sát từng chi tiết 4 bảng mockup RentMate (Automotive E-commerce / Carvo):
-// - Nền trắng tinh #FFFFFF, đầu Trang chủ nền ấm rất nhẹ #EFECE8 (hoặc ảnh động từ AdminSite)
-// - Thẻ sản phẩm / ô danh mục / khối menu: #F5F5F7 / #F6F6F6 bo 14–16
-// - Cam rực #FF5C00 cho nút chính (bo tròn mềm 24), tab chọn, liên kết, icon nhấn
-// - Tiêu đề đậm sắc nét (w600–w700), chữ phụ #777777, viền mảnh #E5E5E7
+// Giao diện Selmate sáng sạch, tối giản:
+// - Nền trang #F7F8F7, thẻ trắng tinh #FFFFFF bo góc mềm, viền mảnh #EAECEB
+// - Màu chủ đạo xanh rừng đậm #164234 cho nút chính, tab active, nút + giữa BottomNav
+// - Chữ chính #111815 sắc nét, chữ phụ #6B7280, nền khung ảnh nhẹ #F4F5F4
 class AppColors {
-  static const primary = Color(0xFFFF5C00); // cam rực "Vivid Orange"
-  static const primaryDark = Color(0xFFE04F00);
-  static const tint = Color(0xFFFFEDE2); // cam pastel rất dịu cho vòng tròn icon Tài khoản
-  static const lilac = Color(0xFFFFD3BA);
-  static const pink = Color(0xFFFFE4D6);
-  static const sale = Color(0xFFFF5C00);
-  static const navy = Color(0xFF121212);
-  static const background = Colors.white;
+  static const primary = Color(0xFF164234); // xanh rừng đậm Selmate
+  static const primaryDark = Color(0xFF0F2E24);
+  static const link = Color(0xFF2D6A4F); // xanh lá vừa cho link "Xem tất cả" & gạch chân tab
+  static const accent = Color(0xFF8AC926); // xanh lá mạ điểm nhấn tiến trình & tích hoàn thành
+  static const accentSoft = Color(0xFFECF7D6); // nền xanh lá mạ rất nhạt cho badge bảo vệ cọc
+  static const tint = Color(0xFFEAF2EE); // xanh lá pastel dịu cho vòng tròn icon
+  static const lilac = Color(0xFFCDE0D7);
+  static const pink = Color(0xFFE4EFE9);
+  static const sale = Color(0xFF164234);
+  static const navy = Color(0xFF111815);
+  static const background = Color(0xFFF7F8F7);
   static const surface = Colors.white;
-  static const card = Color(0xFFF7F7F8); // xám sáng mịn sạch như mẫu Behance
-  static const ink = Color(0xFF121212);
-  static const muted = Color(0xFF76767B);
-  static const hint = Color(0xFFA6A6AC);
-  static const border = Color(0xFFE4E4E8);
-  static const divider = Color(0xFFECECEF);
-  static const field = Color(0xFFF7F7F8);
-  static const segment = Color(0xFFFFEBE0);
-  static const heroTop = Color(0xFFEBEAE6); // nền ấm nhẹ đầu Trang chủ giống Board 1
-  static const heroBottom = Color(0xFFF6F5F2);
-  static const error = Color(0xFFE53935);
-  static const errorBg = Color(0xFFFFF1F1);
-  static const success = Color(0xFF2FA36B);
-  static const warning = Color(0xFFE08A00);
-  static const info = Color(0xFF3A6FD8);
-  static const star = Color(0xFFFFB800);
+  static const card = Colors.white;
+  static const imageBg = Color(0xFFF2F4F3);
+  static const ink = Color(0xFF111815);
+  static const muted = Color(0xFF6B7280);
+  static const hint = Color(0xFF9CA3AF);
+  static const border = Color(0xFFE8ECEA);
+  static const divider = Color(0xFFE8ECEA);
+  static const field = Colors.white;
+  static const segment = Color(0xFFEAF2EE);
+  static const heroTop = Color(0xFFF7F8F7);
+  static const heroBottom = Color(0xFFF7F8F7);
+  static const error = Color(0xFFDC2626);
+  static const errorBg = Color(0xFFFEF2F2);
+  static const success = Color(0xFF16A34A);
+  static const warning = Color(0xFFD97706);
+  static const info = Color(0xFF2563EB);
+  static const star = Color(0xFFF59E0B);
 }
 
 const String appName = 'RentMate';
 const double pagePadding = 16;
-const double cardRadius = 12;
+const double cardRadius = 16;
 
 FontWeight uiWeight(FontWeight w) => w.value <= 300 ? FontWeight.w400 : w;
 
@@ -78,9 +81,9 @@ ThemeData buildAppTheme() {
     labelLarge: base.labelLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
   );
 
-  // Bo góc chuẩn mẫu Behance Automotive E-commerce: nút chính & ô nhập bo 10, tab bo 12
-  final btnRadius = BorderRadius.circular(10);
-  final fieldRadius = BorderRadius.circular(10);
+  // Bo góc mềm chuẩn Selmate: nút chính pill bo 28, ô nhập bo 14, thẻ bo 16–20
+  final btnRadius = BorderRadius.circular(28);
+  final fieldRadius = BorderRadius.circular(14);
   OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
     borderRadius: fieldRadius,
     borderSide: BorderSide(color: color, width: width),
@@ -105,7 +108,10 @@ ThemeData buildAppTheme() {
       color: AppColors.card,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(cardRadius)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        side: const BorderSide(color: AppColors.border),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -133,7 +139,7 @@ ThemeData buildAppTheme() {
         shape: RoundedRectangleBorder(borderRadius: btnRadius),
         textStyle: _font(size: 15, weight: FontWeight.w500),
         elevation: 0,
-        disabledBackgroundColor: const Color(0xFFFFC3A1),
+        disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.35),
         disabledForegroundColor: Colors.white,
       ),
     ),
@@ -198,15 +204,15 @@ ThemeData buildAppTheme() {
       ),
     ),
     chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       side: const BorderSide(color: AppColors.border),
       backgroundColor: Colors.white,
-      selectedColor: const Color(0xFFFFF5EF),
-      checkmarkColor: AppColors.primary,
+      selectedColor: AppColors.primary,
+      checkmarkColor: Colors.white,
       showCheckmark: false,
       labelStyle: _font(size: 13, weight: FontWeight.w400, color: AppColors.ink),
-      secondaryLabelStyle: _font(size: 13, weight: FontWeight.w500, color: AppColors.primary),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      secondaryLabelStyle: _font(size: 13, weight: FontWeight.w500, color: Colors.white),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Colors.white,

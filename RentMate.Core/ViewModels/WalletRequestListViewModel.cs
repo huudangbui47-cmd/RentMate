@@ -44,6 +44,11 @@ namespace RentMate.Core.ViewModels
         public string? BankAccountNumber { get; set; }
         public string? BankAccountName { get; set; }
 
+        // Cảnh báo chống tẩu tán số dư khi khách còn đơn thuê chưa hoàn tất hoặc còn nợ bồi thường
+        public int ActiveRentalCount { get; set; }
+        public decimal UnpaidPenaltyAmount { get; set; }
+        public bool HasRiskyRental => Type == WalletTransactionType.Withdraw && (ActiveRentalCount > 0 || UnpaidPenaltyAmount > 0);
+
         public string TypeText => Type == WalletTransactionType.Deposit ? "Nạp tiền" : "Rút tiền";
 
         public string StatusText => Status switch

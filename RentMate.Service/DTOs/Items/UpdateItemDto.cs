@@ -9,6 +9,12 @@ namespace RentMate.Service.DTOs.Items
 
         public string? Description { get; set; }
 
+        // Khuyết điểm / hiện trạng bên trong có sẵn (tối đa 1000 ký tự)
+        public string? KnownDefects { get; set; }
+
+        // Bắt buộc người thuê đã xác thực CCCD mới được đặt thuê
+        public bool RequireVerifiedRenter { get; set; }
+
         public decimal PricePerDay { get; set; }
 
         public decimal DepositAmount { get; set; }

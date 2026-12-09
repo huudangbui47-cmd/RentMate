@@ -27,6 +27,7 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   late Future<(WalletSummary, List<WalletTransaction>, String)> _future = _load();
   int _tab = 0; // 0: Ví RentMate · 1: Lịch sử giao dịch
+  bool _payingPenalty = false;
 
   Future<(WalletSummary, List<WalletTransaction>, String)> _load() async {
     final service = WalletService();
@@ -54,6 +55,54 @@ class _WalletScreenState extends State<WalletScreen> {
     if (changed == true) await _reload();
   }
 
+  Future<void> _payPenalty(WalletSummary wallet) async {
+    if (wallet.availableBalance < wallet.unpaidPenaltyAmount) {
+      final missing = wallet.unpaidPenaltyAmount - wallet.availableBalance;
+      final goDeposit = await confirmDialog(
+        context,
+        title: tr('Số dư không đủ'),
+        message: tr('Bạn cần nạp thêm ít nhất {0} để thanh toán khoản nợ bồi thường {1}.', [
+          formatVnd(missing),
+          formatVnd(wallet.unpaidPenaltyAmount),
+        ]),
+        confirmText: tr('Nạp tiền'),
+      );
+      if (goDeposit && mounted) {
+        await _open(const DepositScreen());
+      }
+      return;
+    }
+
+    final ok = await confirmDialog(
+      context,
+      title: tr('Thanh toán nợ bồi thường?'),
+      message: tr(
+        'Trừ {0} từ số dư khả dụng trong ví để tất toán nợ bồi thường vượt cọc. Sau khi thanh toán, bạn có thể tiếp tục thuê đồ và rút tiền bình thường.',
+        [formatVnd(wallet.unpaidPenaltyAmount)],
+      ),
+      confirmText: tr('Thanh toán'),
+    );
+    if (!ok || !mounted) return;
+
+    setState(() {
+      _payingPenalty = true;
+    });
+    try {
+      await WalletService().payPenalty();
+      if (!mounted) return;
+      showSnack(context, tr('Đã thanh toán toàn bộ nợ bồi thường'));
+      await _reload();
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e), error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _payingPenalty = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -74,29 +123,46 @@ class _WalletScreenState extends State<WalletScreen> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(pagePadding, 8, pagePadding, widget.standalone ? 28 : navPillSpace(context)),
               children: [
-                // 2 nút tab chuẩn màn "Payment" ("Card" cam / "Scan" xám)
-                Row(
-                  children: [
-                    Expanded(child: _tabButton(tr('Ví RentMate'), 0)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _tabButton(tr('Lịch sử ({0})', [history.length]), 1)),
-                  ],
+                // Thanh chọn 2 tab dạng viên thuốc gọn chuẩn Selmate
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: _tabButton(tr('Ví RentMate'), 0)),
+                      const SizedBox(width: 4),
+                      Expanded(child: _tabButton(tr('Lịch sử ({0})', [history.length]), 1)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 if (_tab == 0) ...[
-                  Text(tr('Ví RentMate'), style: kHead(18, weight: FontWeight.w500)),
-                  const SizedBox(height: 12),
                   _walletBlackCard(wallet, holderName),
-                  const SizedBox(height: 22),
-                  Text(tr('Thao tác nhanh'), style: kHead(16, weight: FontWeight.w500)),
-                  const SizedBox(height: 12),
+                  if (wallet.unpaidPenaltyAmount > 0) ...[
+                    const SizedBox(height: 14),
+                    _penaltyDebtCard(wallet),
+                  ],
+                  const SizedBox(height: 16),
+                  // Thao tác chính không trùng lặp: Nạp tiền (nổi bật) + Rút tiền & Ngân hàng bên dưới
+                  FilledButton.icon(
+                    onPressed: () => _open(const DepositScreen()),
+                    icon: const Icon(Icons.add_card_rounded, size: 19),
+                    label: Text(tr('Nạp tiền vào ví')),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
                         child: _quickMethodTile(
-                          icon: Icons.add_card_rounded,
-                          label: tr('Nạp tiền'),
-                          onTap: () => _open(const DepositScreen()),
+                          icon: Icons.north_east_rounded,
+                          label: tr('Rút tiền'),
+                          onTap: () => _open(
+                            wallet.hasBankInfo ? WithdrawScreen(wallet: wallet) : const BankInfoScreen(thenWithdraw: true),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -107,41 +173,40 @@ class _WalletScreenState extends State<WalletScreen> {
                           onTap: () => _open(const BankInfoScreen()),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _quickMethodTile(
-                          icon: Icons.north_east_rounded,
-                          label: tr('Rút tiền'),
-                          onTap: () => _open(
-                            wallet.hasBankInfo ? WithdrawScreen(wallet: wallet) : const BankInfoScreen(thenWithdraw: true),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  // Dòng tóm tắt trực tiếp trên nền trắng sạch đúng Board 4 trái
-                  InfoRow(
-                    tr('Tài khoản nhận tiền'),
-                    wallet.hasBankInfo ? '${wallet.bankName} · ${wallet.maskedAccountNumber}' : tr('Chưa liên kết'),
-                  ),
-                  if (wallet.pendingWithdrawAmount > 0)
-                    InfoRow(tr('Đang chờ rút'), formatVnd(wallet.pendingWithdrawAmount)),
-                  const Divider(height: 18),
-                  InfoRow(tr('Số dư khả dụng'), formatVnd(wallet.availableBalance), bold: true),
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: () => _open(const DepositScreen()),
-                    child: Text(tr('Nạp Tiền Vào Ví')),
+                  const SizedBox(height: 16),
+                  RcCard(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(
+                      children: [
+                        InfoRow(
+                          tr('Tài khoản nhận tiền'),
+                          wallet.hasBankInfo ? '${wallet.bankName} · ${wallet.maskedAccountNumber}' : tr('Chưa liên kết'),
+                        ),
+                        if (wallet.pendingWithdrawAmount > 0)
+                          InfoRow(tr('Đang chờ rút'), formatVnd(wallet.pendingWithdrawAmount)),
+                        if (wallet.unpaidPenaltyAmount > 0)
+                          InfoRow(
+                            tr('Nợ bồi thường chưa trả'),
+                            formatVnd(wallet.unpaidPenaltyAmount),
+                            valueColor: AppColors.error,
+                          ),
+                        const Divider(height: 18),
+                        InfoRow(tr('Số dư khả dụng'), formatVnd(wallet.availableBalance), bold: true),
+                      ],
+                    ),
                   ),
                   if (history.isNotEmpty) ...[
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
                     Row(
                       children: [
-                        Expanded(child: Text(tr('Giao dịch gần đây'), style: kHead(16, weight: FontWeight.w500))),
+                        Expanded(child: Text(tr('Giao dịch gần đây'), style: kHead(16, weight: FontWeight.w600))),
                         GestureDetector(
-                          onTap: () => setState(() => _tab = 1),
-                          child: Text(tr('Xem tất cả'), style: kText(13.5, FontWeight.w500, color: AppColors.primary)),
+                          onTap: () => setState(() {
+                            _tab = 1;
+                          }),
+                          child: Text(tr('Xem tất cả'), style: kText(13.5, FontWeight.w500, color: AppColors.link)),
                         ),
                       ],
                     ),
@@ -185,39 +250,97 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
+  Widget _penaltyDebtCard(WalletSummary wallet) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.gavel_rounded, size: 19, color: AppColors.error),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Khoản nợ bồi thường chưa thanh toán'),
+                      style: kText(14, FontWeight.w600, color: AppColors.error),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatVnd(wallet.unpaidPenaltyAmount),
+                      style: kHead(18, weight: FontWeight.w700, color: AppColors.error),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            tr('Tài khoản đang tạm khóa đặt thuê mới và rút tiền cho đến khi thanh toán đủ khoản nợ này.'),
+            style: kText(12.5, FontWeight.w400, color: AppColors.ink, lh: 18),
+          ),
+          const SizedBox(height: 12),
+          BusyButton(
+            busy: _payingPenalty,
+            onPressed: () => _payPenalty(wallet),
+            label: tr('Thanh toán nợ bồi thường'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _tabButton(String label, int index) {
     final active = _tab == index;
     return Material(
-      color: active ? AppColors.primary : AppColors.card,
-      borderRadius: BorderRadius.circular(12),
+      color: active ? AppColors.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => setState(() => _tab = index),
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => setState(() {
+          _tab = index;
+        }),
         child: Container(
-          height: 44,
+          height: 40,
           alignment: Alignment.center,
           child: Text(
             label,
-            style: kText(14, active ? FontWeight.w500 : FontWeight.w400, color: active ? Colors.white : AppColors.ink),
+            style: kText(14, active ? FontWeight.w600 : FontWeight.w400, color: active ? Colors.white : AppColors.muted),
           ),
         ),
       ),
     );
   }
 
-  /// Thẻ Ví đen nhám ánh kính chuẩn Board 4 trái (có vân chip EMV kim loại và số dư thật động từ API).
+  /// Thẻ Ví xanh rừng đậm sang trọng chuẩn Selmate (chip EMV + điểm nhấn xanh lá mạ #8AC926 + số dư động).
   Widget _walletBlackCard(WalletSummary w, String holderName) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
-        height: 188,
+        height: 192,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF2B2D33), Color(0xFF101114), Color(0xFF09090B)],
+            colors: [Color(0xFF1E5644), Color(0xFF164234), Color(0xFF0E2C22)],
           ),
-          boxShadow: [BoxShadow(color: Color(0x28000000), blurRadius: 18, offset: Offset(0, 8))],
         ),
         child: Stack(
           children: [
@@ -231,7 +354,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   height: 300,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Colors.white.withValues(alpha: 0.09), Colors.transparent],
+                      colors: [Colors.white.withValues(alpha: 0.08), Colors.transparent],
                     ),
                   ),
                 ),
@@ -246,7 +369,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     children: [
                       Text(
                         'RENTMATE WALLET',
-                        style: kText(11.5, FontWeight.w500, color: const Color(0xFFD0D3DA)).copyWith(letterSpacing: 1.4),
+                        style: kText(11.5, FontWeight.w600, color: const Color(0xFFCDE2D8)).copyWith(letterSpacing: 1.4),
                       ),
                       const Spacer(),
                       SizedBox(
@@ -256,13 +379,13 @@ class _WalletScreenState extends State<WalletScreen> {
                           children: [
                             const Positioned(
                               left: 0,
-                              child: CircleAvatar(radius: 10, backgroundColor: AppColors.primary),
+                              child: CircleAvatar(radius: 10, backgroundColor: AppColors.link),
                             ),
                             Positioned(
                               right: 0,
                               child: CircleAvatar(
                                 radius: 10,
-                                backgroundColor: const Color(0xFFFFB800).withValues(alpha: 0.88),
+                                backgroundColor: AppColors.accent.withValues(alpha: 0.92),
                               ),
                             ),
                           ],
@@ -273,7 +396,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   const Spacer(),
                   Row(
                     children: [
-                      // Chip EMV bạc có đường vi mạch giống thẻ thật trên Board 4
+                      // Chip EMV bạc có đường vi mạch
                       Container(
                         width: 40,
                         height: 30,
@@ -308,7 +431,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           children: [
                             Text(
                               tr('CHỦ VÍ'),
-                              style: kText(9.5, FontWeight.w400, color: const Color(0xFF9AA0AB)).copyWith(letterSpacing: 1),
+                              style: kText(9.5, FontWeight.w400, color: const Color(0xFFA7C4B7)).copyWith(letterSpacing: 1),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -325,12 +448,12 @@ class _WalletScreenState extends State<WalletScreen> {
                         children: [
                           Text(
                             tr('KHẢ DỤNG'),
-                            style: kText(9.5, FontWeight.w400, color: const Color(0xFF9AA0AB)).copyWith(letterSpacing: 1),
+                            style: kText(9.5, FontWeight.w400, color: const Color(0xFFA7C4B7)).copyWith(letterSpacing: 1),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             tr('Sẵn sàng'),
-                            style: kText(13, FontWeight.w600, color: Colors.white),
+                            style: kText(13, FontWeight.w600, color: AppColors.accent),
                           ),
                         ],
                       ),
@@ -348,17 +471,23 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget _quickMethodTile({required IconData icon, required String label, required VoidCallback onTap}) {
     return Material(
       color: AppColors.card,
-      borderRadius: BorderRadius.circular(14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: AppColors.border),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(26),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-          child: Column(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 22, color: AppColors.ink),
-              const SizedBox(height: 6),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: kText(12.5, FontWeight.w500)),
+              Icon(icon, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: kText(13.5, FontWeight.w600)),
+              ),
             ],
           ),
         ),
@@ -379,55 +508,60 @@ class _WalletScreenState extends State<WalletScreen> {
             : const BoxDecoration(
                 border: Border(bottom: BorderSide(color: AppColors.divider)),
               ),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            RcIconCircle(incoming ? Icons.south_west_rounded : Icons.north_east_rounded, size: 38),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(walletTypeLabels[t.type] ?? t.type, style: kText(14.5, FontWeight.w500)),
-                  const SizedBox(height: 3),
-                  Text(
-                    [
-                      fmtDateTime(t.createdAt),
-                      if (t.code != null) tr('Mã {0}', [t.code]),
-                      if (t.rentalId != null) tr('Đơn #{0}', [t.rentalId]),
-                    ].join(' · '),
-                    style: kSub12,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RcIconCircle(incoming ? Icons.south_west_rounded : Icons.north_east_rounded, size: 38),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(walletTypeLabels[t.type] ?? t.type, style: kText(14.5, FontWeight.w500)),
+                      const SizedBox(height: 3),
+                      Text(
+                        [
+                          fmtDateTime(t.createdAt),
+                          if (t.code != null) tr('Mã {0}', [t.code]),
+                          if (t.rentalId != null) tr('Đơn #{0}', [t.rentalId]),
+                        ].join(' · '),
+                        style: kSub12,
+                      ),
+                    ],
                   ),
-                  if (t.status != 'Completed')
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: StatusBadge(
-                        pendingDeposit
-                            ? tr('Chờ duyệt · bấm xem chuyển khoản')
-                            : walletStatusLabels[t.status] ?? t.status,
-                        statusColor(t.status == 'Pending' ? 'Pending' : 'Rejected'),
-                      ),
-                    ),
-                  if (rejected && (t.note ?? '').isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        tr('Lý do: {0}', [t.note]),
-                        style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
-                      ),
-                    ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${incoming ? '+' : ''}${formatVnd(t.amount)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: rejected ? AppColors.muted : (incoming ? AppColors.success : AppColors.ink),
+                    decoration: rejected ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text(
-              '${incoming ? '+' : ''}${formatVnd(t.amount)}',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: rejected ? AppColors.muted : (incoming ? AppColors.success : AppColors.ink),
-                decoration: rejected ? TextDecoration.lineThrough : null,
+            if (t.status != 'Completed')
+              Padding(
+                padding: const EdgeInsets.only(left: 50, top: 8),
+                child: StatusBadge(
+                  pendingDeposit
+                      ? tr('Chờ duyệt · bấm xem chuyển khoản')
+                      : walletStatusLabels[t.status] ?? t.status,
+                  statusColor(t.status == 'Pending' ? 'Pending' : 'Rejected'),
+                ),
               ),
-            ),
+            if (rejected && (t.note ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 50, top: 4),
+                child: Text(
+                  tr('Lý do: {0}', [t.note]),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                ),
+              ),
           ],
         ),
       ),

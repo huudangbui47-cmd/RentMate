@@ -10,6 +10,10 @@ namespace RentMate.Service.DTOs.Items
 
         public string? Description { get; set; }
 
+        public string? KnownDefects { get; set; }
+
+        public bool RequireVerifiedRenter { get; set; }
+
         public decimal PricePerDay { get; set; }
 
         public decimal DepositAmount { get; set; }

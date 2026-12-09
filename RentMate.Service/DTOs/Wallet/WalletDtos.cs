@@ -12,6 +12,9 @@ namespace RentMate.Service.DTOs.Wallet
 
         public decimal PendingWithdrawAmount { get; set; }
 
+        // Khoản nợ bồi thường vượt tiền cọc chưa thanh toán
+        public decimal UnpaidPenaltyAmount { get; set; }
+
         public bool HasBankInfo { get; set; }
 
         public string? BankName { get; set; }

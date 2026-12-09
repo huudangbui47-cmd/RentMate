@@ -88,6 +88,23 @@
                         <td>
                             <div>@request.UserFullName</div>
                             <small class="text-muted">@request.UserEmail</small>
+                            @if (request.HasRiskyRental)
+                            {
+                                <div class="mt-1 d-flex flex-wrap gap-1">
+                                    @if (request.ActiveRentalCount > 0)
+                                    {
+                                        <span class="admin-badge admin-badge-danger" title="Khách đang có đơn thuê chưa hoàn tất (Đang thuê / Quá hạn / Đã trả / Tranh chấp). Hãy kiểm tra kỹ trước khi duyệt rút.">
+                                            ⚠ Còn @request.ActiveRentalCount đơn chưa hoàn tất
+                                        </span>
+                                    }
+                                    @if (request.UnpaidPenaltyAmount > 0)
+                                    {
+                                        <span class="admin-badge admin-badge-warning">
+                                            ⚠ Nợ bồi thường @request.UnpaidPenaltyAmount.ToString("N0") đ
+                                        </span>
+                                    }
+                                </div>
+                            }
                         </td>
                         <td class="text-end fw-semibold">@request.Amount.ToString("N0") đ</td>
                         <td>

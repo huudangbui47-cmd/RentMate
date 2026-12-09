@@ -38,6 +38,7 @@ class AppNotification {
     'RentalRejected' ||
     'Payment' ||
     'ReturnReminder' ||
+    'Chat' ||
     'System' => 1,
     'Item' => 4,
     'Wallet' => 5,
@@ -52,6 +53,7 @@ class AppNotification {
     'ReturnReminder' => Icons.assignment_return_outlined,
     'Item' => Icons.inventory_2_outlined,
     'Wallet' => Icons.account_balance_wallet_outlined,
+    'Chat' => Icons.chat_bubble_outline_rounded,
     _ => Icons.notifications_outlined,
   };
 }

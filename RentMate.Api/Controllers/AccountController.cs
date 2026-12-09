@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Mvc;
 using RentMate.Api.Infrastructure.Storage;
 using RentMate.Api.Security;
 using RentMate.Service.DTOs.Auth;
+using RentMate.Service.DTOs.ConditionReports;
 using RentMate.Service.Interfaces;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace RentMate.Api.Controllers
 {
@@ -17,12 +19,18 @@ namespace RentMate.Api.Controllers
         private readonly IAuthService _authService;
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IFileStorageService _fileStorageService;
+        private readonly IConditionAiService _conditionAiService;
 
-        public AccountController(IAuthService authService, IJwtTokenService jwtTokenService, IFileStorageService fileStorageService)
+        public AccountController(
+            IAuthService authService,
+            IJwtTokenService jwtTokenService,
+            IFileStorageService fileStorageService,
+            IConditionAiService conditionAiService)
         {
             _authService = authService;
             _jwtTokenService = jwtTokenService;
             _fileStorageService = fileStorageService;
+            _conditionAiService = conditionAiService;
         }
 
         // GET api/account/me
@@ -95,6 +103,107 @@ namespace RentMate.Api.Controllers
             }
         }
 
+        // POST api/account/identity (multipart: citizenIdNumber, frontFile, backFile)
+        [HttpPost("identity")]
+        [RequestSizeLimit(10 * 1024 * 1024)]
+        public async Task<IActionResult> SubmitIdentity(
+            [FromForm] string? citizenIdNumber,
+            IFormFile? frontFile,
+            IFormFile? backFile)
+        {
+            if (frontFile == null || frontFile.Length == 0 || backFile == null || backFile.Length == 0)
+                return BadRequest("Vui lòng chọn đủ ảnh mặt trước và mặt sau CCCD.");
+
+            string? frontErr = _fileStorageService.ValidateImage(frontFile);
+            if (frontErr != null)
+                return BadRequest("Ảnh mặt trước CCCD: " + frontErr);
+
+            string? backErr = _fileStorageService.ValidateImage(backFile);
+            if (backErr != null)
+                return BadRequest("Ảnh mặt sau CCCD: " + backErr);
+
+            string cccd = (citizenIdNumber ?? string.Empty).Trim();
+            if (!Regex.IsMatch(cccd, @"^\d{12}$"))
+                return BadRequest("Số CCCD phải gồm đúng 12 chữ số.");
+
+            // Dùng Gemini Vision kiểm tra sơ bộ ảnh CCCD + đối chiếu 12 chữ số trước khi tải lên Cloudinary và gửi Admin duyệt
+            if (_conditionAiService.IsEnabled)
+            {
+                var frontImg = await ReadFormFileAsync(frontFile);
+                var backImg = await ReadFormFileAsync(backFile);
+                var ai = await _conditionAiService.VerifyCitizenIdAsync(frontImg, backImg, cccd);
+
+                if (ai != null)
+                {
+                    if (!ai.IsValidFrontCard || !ai.IsReadable)
+                    {
+                        string reason = string.IsNullOrWhiteSpace(ai.Summary) ? "" : $" ({ai.Summary.Trim()})";
+                        return BadRequest($"Ảnh mặt trước không phải thẻ CCCD/Căn cước Việt Nam hợp lệ hoặc quá mờ không đọc được chữ{reason}. Vui lòng chụp lại rõ nét 4 góc thẻ CCCD.");
+                    }
+
+                    if (!ai.IsValidBackCard)
+                    {
+                        string reason = string.IsNullOrWhiteSpace(ai.Summary) ? "" : $" ({ai.Summary.Trim()})";
+                        return BadRequest($"Ảnh mặt sau không phải mặt sau thẻ CCCD/Căn cước Việt Nam hợp lệ hoặc quá mờ{reason}. Vui lòng chụp lại rõ nét mặt sau thẻ CCCD.");
+                    }
+
+                    string extractedDigits = new string((ai.ExtractedNumber ?? string.Empty).Where(char.IsDigit).ToArray());
+                    if (extractedDigits.Length == 12 && extractedDigits != cccd)
+                    {
+                        return BadRequest($"Số CCCD bạn nhập ({cccd}) không khớp với số định danh trên ảnh mặt trước ({extractedDigits}). Vui lòng kiểm tra và nhập lại đúng 12 chữ số trên thẻ.");
+                    }
+                }
+            }
+
+            string? newFrontUrl = null;
+            string? newBackUrl = null;
+
+            try
+            {
+                newFrontUrl = await _fileStorageService.SaveAsync(frontFile, "uploads/kyc");
+                newBackUrl = await _fileStorageService.SaveAsync(backFile, "uploads/kyc");
+            }
+            catch (InvalidOperationException ex)
+            {
+                _fileStorageService.Delete(newFrontUrl);
+                _fileStorageService.Delete(newBackUrl);
+                return BadRequest(ex.Message);
+            }
+
+            try
+            {
+                var (oldFront, oldBack) = await _authService.SubmitIdentityAsync(
+                    GetUserId(),
+                    citizenIdNumber ?? string.Empty,
+                    newFrontUrl,
+                    newBackUrl,
+                    GetIpAddress());
+
+                _fileStorageService.Delete(oldFront);
+                _fileStorageService.Delete(oldBack);
+
+                return Ok(await _authService.GetProfileAsync(GetUserId()));
+            }
+            catch (ArgumentException ex)
+            {
+                _fileStorageService.Delete(newFrontUrl);
+                _fileStorageService.Delete(newBackUrl);
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _fileStorageService.Delete(newFrontUrl);
+                _fileStorageService.Delete(newBackUrl);
+                return BadRequest(ex.Message);
+            }
+            catch
+            {
+                _fileStorageService.Delete(newFrontUrl);
+                _fileStorageService.Delete(newBackUrl);
+                throw;
+            }
+        }
+
         // PUT api/account/password
         // Đổi mật khẩu làm token cũ hết hiệu lực (máy khác bị đăng xuất), nên trả token mới cho máy đang dùng
         [HttpPut("password")]
@@ -111,6 +220,14 @@ namespace RentMate.Api.Controllers
             {
                 return BadRequest(ex.Message);
             }
+        }
+
+        private static async Task<ReportImageFile> ReadFormFileAsync(IFormFile file)
+        {
+            await using var memory = new MemoryStream();
+            await file.CopyToAsync(memory);
+            string mediaType = file.FileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg";
+            return new ReportImageFile(memory.ToArray(), mediaType);
         }
 
         private string GetUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)!;

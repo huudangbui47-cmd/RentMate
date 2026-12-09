@@ -10,6 +10,7 @@ namespace RentMate.Data.Configurations.Catalog
         {
             builder.Property(i => i.Id).HasColumnName("ItemId");
             builder.Property(i => i.Brand).HasMaxLength(60);
+            builder.Property(i => i.KnownDefects).HasMaxLength(1000);
 
             builder.Property(i => i.PricePerDay).HasPrecision(18, 2);
             builder.Property(i => i.DepositAmount).HasPrecision(18, 2);

@@ -10,6 +10,7 @@ namespace RentMate.Core.Enums
         Review = 6,
         System = 7,
         Item = 8,       // Đồ được duyệt / bị từ chối / bị tạm ngưng
-        Wallet = 9      // Nạp, rút tiền được xử lý
+        Wallet = 9,     // Nạp, rút tiền được xử lý
+        Chat = 10       // Tin nhắn mới trong đơn thuê
     }
 }

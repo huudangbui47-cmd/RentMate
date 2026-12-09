@@ -22,6 +22,7 @@ namespace RentMate.Data.UnitOfWork
         public IRepository<ConditionReport> ConditionReports { get; }
         public IRepository<ConditionReportImage> ConditionReportImages { get; }
         public IRepository<Review> Reviews { get; }
+        public IRepository<ChatMessage> ChatMessages { get; }
 
         public IRepository<Notification> Notifications { get; }
         public IRepository<AuditLog> AuditLogs { get; }
@@ -48,6 +49,7 @@ namespace RentMate.Data.UnitOfWork
             ConditionReports = new Repository<ConditionReport>(context);
             ConditionReportImages = new Repository<ConditionReportImage>(context);
             Reviews = new Repository<Review>(context);
+            ChatMessages = new Repository<ChatMessage>(context);
 
             Notifications = new Repository<Notification>(context);
             AuditLogs = new Repository<AuditLog>(context);
