@@ -1048,5 +1048,6 @@
  "Hãy bắt đầu trao đổi lịch giao nhận hoặc tình trạng đồ ngay tại đây.": "Start chatting about handover schedule or item details here.",
  "Nhắn tin trao đổi": "Message",
  "Nhập tin nhắn trao đổi...": "Type a message...",
- "[Test/Demo] Chọn ảnh có sẵn": "[Test/Demo] Pick from gallery"
+ "[Test/Demo] Chọn ảnh có sẵn": "[Test/Demo] Pick from gallery",
+ "Kết nối máy chủ quá hạn, vui lòng thử lại": "Server connection timed out, please try again"
 }

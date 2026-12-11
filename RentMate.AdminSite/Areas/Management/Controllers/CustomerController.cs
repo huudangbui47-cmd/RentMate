@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RentMate.AdminSite.Infrastructure.Storage;
 using RentMate.Core.Enums;
 using RentMate.Core.ViewModels;
 using RentMate.Service.Interfaces;
@@ -11,10 +12,17 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
     public class CustomerController : ManagementControllerBase
     {
         private readonly ICustomerService _customerService;
+        private readonly IWebHostEnvironment _env;
+        private readonly IFileStorageService _fileStorageService;
 
-        public CustomerController(ICustomerService customerService)
+        public CustomerController(
+            ICustomerService customerService,
+            IWebHostEnvironment env,
+            IFileStorageService fileStorageService)
         {
             _customerService = customerService;
+            _env = env;
+            _fileStorageService = fileStorageService;
         }
 
         public async Task<IActionResult> Index(string? searchTerm, bool? isActive, IdentityStatus? identityStatus, int page = 1)
@@ -151,6 +159,28 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
             {
                 await _customerService.RejectIdentityAsync(id, reason, GetCurrentUserId(), GetIpAddress());
                 TempData["Success"] = "Đã từ chối hồ sơ CCCD và thông báo cho khách hàng.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Index), new { identityStatus = returnIdentityStatus });
+        }
+
+        // Công cụ Dev: đặt lại xác thực CCCD của 1 khách hàng để test lại nhiều lần (chỉ Development)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DevResetIdentity(string id, IdentityStatus? returnIdentityStatus)
+        {
+            if (!_env.IsDevelopment())
+                return NotFound();
+
+            try
+            {
+                var (_, urls) = await _customerService.DevResetIdentityAsync(id, GetCurrentUserId(), GetIpAddress());
+                foreach (var url in urls) _fileStorageService.Delete(url);
+                TempData["Success"] = "[Dev] Đã đặt lại trạng thái xác thực CCCD cho khách hàng.";
             }
             catch (InvalidOperationException ex)
             {

@@ -131,5 +131,61 @@ namespace RentMate.Service.Services
                 CategoryStats = categoryStats
             };
         }
+
+        public async Task<AdminPendingCountsViewModel> GetPendingCountsAsync()
+        {
+            DateTime todayVn = DateTime.UtcNow.AddHours(7).Date;
+
+            var pendingRentalsQuery = _unitOfWork.Rentals.BuildQuery(r => r.Status == RentalStatus.Pending);
+            var overdueRentalsQuery = _unitOfWork.Rentals.BuildQuery(r =>
+                r.Status == RentalStatus.Overdue ||
+                (r.Status == RentalStatus.Rented && r.EndDate < todayVn));
+            var escrowQuery = _unitOfWork.Rentals.BuildQuery(r =>
+                r.Status == RentalStatus.DamageClaimed || r.Status == RentalStatus.Disputed);
+            var itemsQuery = _unitOfWork.Items.BuildQuery(i => i.Status == ItemStatus.PendingApproval);
+            var customersQuery = _userManager.Users.Where(u => u.IdentityStatus == IdentityStatus.Pending);
+            var walletQuery = _unitOfWork.WalletTransactions.BuildQuery(w => w.Status == WalletTransactionStatus.Pending);
+
+            int pendingRentals = await pendingRentalsQuery.CountAsync();
+            int overdueRentals = await overdueRentalsQuery.CountAsync();
+            int escrow = await escrowQuery.CountAsync();
+            int items = await itemsQuery.CountAsync();
+            int customers = await customersQuery.CountAsync();
+            int wallet = await walletQuery.CountAsync();
+
+            DateTime? latestRentalAt = await _unitOfWork.Rentals
+                .BuildQuery(r =>
+                    r.Status == RentalStatus.Pending ||
+                    r.Status == RentalStatus.Overdue ||
+                    r.Status == RentalStatus.DamageClaimed ||
+                    r.Status == RentalStatus.Disputed ||
+                    (r.Status == RentalStatus.Rented && r.EndDate < todayVn))
+                .MaxAsync(r => (DateTime?)r.RequestedAt);
+
+            DateTime? latestItemAt = await itemsQuery.MaxAsync(i => (DateTime?)i.CreatedAt);
+            DateTime? latestCustomerAt = await customersQuery.MaxAsync(u => (DateTime?)u.CreatedAt);
+            DateTime? latestEscrowAt = await escrowQuery.MaxAsync(r => (DateTime?)(r.DisputedAt ?? r.DamageClaimedAt ?? r.RequestedAt));
+            DateTime? latestWalletAt = await walletQuery.MaxAsync(w => (DateTime?)w.CreatedAt);
+
+            int rentalsAttention = pendingRentals + overdueRentals + escrow;
+            int total = items + customers + escrow + wallet + pendingRentals + overdueRentals;
+
+            return new AdminPendingCountsViewModel
+            {
+                Rentals = rentalsAttention,
+                PendingRentals = pendingRentals,
+                OverdueRentals = overdueRentals,
+                Items = items,
+                Customers = customers,
+                Escrow = escrow,
+                Wallet = wallet,
+                Total = total,
+                LatestRentalAt = latestRentalAt,
+                LatestItemAt = latestItemAt,
+                LatestCustomerAt = latestCustomerAt,
+                LatestEscrowAt = latestEscrowAt,
+                LatestWalletAt = latestWalletAt
+            };
+        }
     }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -73,7 +74,10 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
-String errorText(Object e) => tr(e.toString().replaceFirst('Exception: ', ''));
+String errorText(Object e) {
+  if (e is TimeoutException) return tr('Kết nối máy chủ quá hạn, vui lòng thử lại');
+  return tr(e.toString().replaceFirst('Exception: ', ''));
+}
 
 void showSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context)

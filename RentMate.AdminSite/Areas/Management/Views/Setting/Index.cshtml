@@ -1,8 +1,10 @@
 @model List<SystemSettingViewModel>
+@inject IWebHostEnvironment Env
 
 @{
     ViewData["Title"] = "Cài đặt hệ thống";
     var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var identityCustomers = ViewBag.IdentityCustomers as List<(string Id, string Label)> ?? new List<(string Id, string Label)>();
 
     string ShowNumber(string value) =>
         decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n)
@@ -10,20 +12,15 @@
             : value;
 }
 
-<div class="page-heading">
-    <h3 class="mb-1">Cài đặt hệ thống</h3>
-    <p class="text-muted mb-0">Các con số và thông tin dưới đây áp dụng cho app và trang quản trị ngay sau khi lưu (tối đa 30 giây), không cần sửa code.</p>
-</div>
-
 <form asp-action="Save" method="post">
     @foreach (var group in Model.GroupBy(s => s.Group))
     {
         <div class="card mb-4">
-            <div class="card-header pb-0">
+            <div class="card-header">
                 <h5 class="mb-0">@group.Key</h5>
             </div>
             <div class="card-body">
-                <div class="row g-4">
+                <div class="row g-3">
                     @foreach (var setting in group)
                     {
                         string id = "setting_" + setting.Key.Replace(".", "_");
@@ -45,17 +42,13 @@
                                 }
                             </div>
                             <div class="form-text">
-                                @if (!string.IsNullOrEmpty(setting.Description))
-                                {
-                                    <span>@setting.Description</span><br />
-                                }
                                 @if (setting.IsNumber)
                                 {
-                                    <span>Từ @ShowNumber(setting.Min!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)) đến @ShowNumber(setting.Max!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)) @setting.Unit · mặc định @ShowNumber(setting.DefaultValue) @setting.Unit.</span>
+                                    <span>@ShowNumber(setting.Min!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))–@ShowNumber(setting.Max!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)) @setting.Unit · mặc định @ShowNumber(setting.DefaultValue) @setting.Unit</span>
                                 }
-                                @if (setting.UpdatedAt.HasValue)
+                                else if (!string.IsNullOrEmpty(setting.Description))
                                 {
-                                    <span> Sửa lần cuối @setting.UpdatedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm").</span>
+                                    <span>@setting.Description</span>
                                 }
                             </div>
                         </div>
@@ -66,6 +59,62 @@
     }
 
     <div class="d-flex justify-content-end mb-4">
-        <button type="submit" class="btn btn-primary" onclick="return confirm('Lưu cài đặt? Thay đổi áp dụng ngay cho mọi người dùng.');">Lưu cài đặt</button>
+        <button type="submit" class="btn btn-primary" onclick="return confirm('Lưu cài đặt hệ thống?');">Lưu cài đặt</button>
     </div>
 </form>
+
+@* Quản lý ảnh bìa Blog trên App (chuyển gọn vào Cài đặt thay vì chiếm mục riêng trên Sidebar) *@
+<div class="card mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h5 class="mb-1">Ảnh bìa Blog trên App</h5>
+            <p class="text-muted small mb-0">Cập nhật ảnh bìa các bài viết Blog hiển thị cuối trang chủ ứng dụng.</p>
+        </div>
+        <a asp-area="Management" asp-controller="Banner" asp-action="Index" class="btn btn-outline-primary">
+            <i class="ti ti-photo me-1"></i>Quản lý ảnh bìa Blog
+        </a>
+    </div>
+</div>
+
+@if (Env.IsDevelopment())
+{
+    <details class="rm-dev-details mb-4">
+        <summary>
+            <span><i class="ti ti-tool me-2"></i>Công cụ Dữ liệu Kiểm thử (Development)</span>
+            <span class="admin-badge admin-badge-muted">Chỉ hiện ở máy Dev</span>
+        </summary>
+        <div class="rm-dev-body">
+            <div class="row g-3 align-items-stretch">
+                <div class="col-md-6">
+                    <div class="rm-dev-panel h-100 d-flex flex-column">
+                        <h6 class="fw-semibold mb-1">Reset Xác thực CCCD</h6>
+                        <p class="small text-muted mb-3">Đặt lại số CCCD và xóa ảnh CCCD cũ để kiểm thử lại nhiều lần bằng cùng một thẻ.</p>
+                        <form asp-action="DevResetIdentity" method="post" class="d-flex flex-column flex-grow-1"
+                              onsubmit="return confirm('Xác nhận đặt lại trạng thái xác thực CCCD và xóa ảnh CCCD cũ?');">
+                            @Html.AntiForgeryToken()
+                            <select name="customerId" class="form-select mb-3">
+                                <option value="">Toàn bộ khách hàng (@identityCustomers.Count hồ sơ)</option>
+                                @foreach (var c in identityCustomers)
+                                {
+                                    <option value="@c.Id">@c.Label</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-outline-warning mt-auto">Đặt lại CCCD</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="rm-dev-panel h-100 d-flex flex-column">
+                        <h6 class="fw-semibold mb-1">Dọn sạch Đơn thuê &amp; Ảnh biên bản Test</h6>
+                        <p class="small text-muted mb-3">Xóa toàn bộ đơn thuê, biên bản, chat đơn và ảnh biên bản trên Cloudinary. Giữ nguyên 100% danh mục, đồ và tài khoản.</p>
+                        <form asp-action="DevCleanupTestRentals" method="post" class="mt-auto"
+                              onsubmit="return confirm('Xác nhận dọn sạch TOÀN BỘ đơn thuê thử nghiệm và ảnh biên bản trên Cloudinary? Danh mục, sản phẩm và tài khoản vẫn được giữ nguyên 100%.');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-danger w-100">Dọn sạch Đơn thuê Test</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </details>
+}

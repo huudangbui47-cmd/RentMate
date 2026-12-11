@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,20 @@ import 'favorite_service.dart';
 // Máy ảo Android gọi máy tính qua 10.0.2.2. Đổi số cổng thành cổng "http"
 // trong RentMate.Api/Properties/launchSettings.json.
 const String apiBaseUrl = 'http://10.0.2.2:5076';
+
+/// Giới hạn thời gian chờ API chuẩn để nút bấm không bao giờ bị quay tròn treo hàng phút.
+const Duration apiTimeout = Duration(seconds: 15);
+
+/// Giới hạn thời gian chờ cho tác vụ tải ảnh có AI Gemini Vision phân tích.
+const Duration aiApiTimeout = Duration(seconds: 45);
+
+Future<T> withApiTimeout<T>(Future<T> future, {Duration timeout = apiTimeout}) async {
+  try {
+    return await future.timeout(timeout);
+  } on TimeoutException {
+    throw Exception(tr('Kết nối máy chủ quá hạn, vui lòng thử lại'));
+  }
+}
 
 // Dùng để quay về màn hình đăng nhập từ bất kỳ đâu khi phiên hết hạn.
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -28,10 +43,12 @@ class AuthService {
   static const _json = {'Content-Type': 'application/json'};
 
   Future<void> login(String email, String password) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Auth/login'),
-      headers: _json,
-      body: jsonEncode({'email': email, 'password': password}),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Auth/login'),
+        headers: _json,
+        body: jsonEncode({'email': email, 'password': password}),
+      ),
     );
     if (res.statusCode != 200) throw Exception(apiErrorMessage(res));
     await saveSession(jsonDecode(res.body) as Map<String, dynamic>);
@@ -55,10 +72,12 @@ class AuthService {
     required String email,
     required String phoneNumber,
   }) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Auth/send-register-code'),
-      headers: _json,
-      body: jsonEncode({'fullName': fullName, 'email': email, 'phoneNumber': phoneNumber}),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Auth/send-register-code'),
+        headers: _json,
+        body: jsonEncode({'fullName': fullName, 'email': email, 'phoneNumber': phoneNumber}),
+      ),
     );
     if (res.statusCode != 200) throw Exception(apiErrorMessage(res));
     return apiErrorMessage(res);
@@ -71,16 +90,18 @@ class AuthService {
     required String password,
     required String code,
   }) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Auth/register'),
-      headers: _json,
-      body: jsonEncode({
-        'fullName': fullName,
-        'email': email,
-        'phoneNumber': phoneNumber,
-        'password': password,
-        'code': code,
-      }),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Auth/register'),
+        headers: _json,
+        body: jsonEncode({
+          'fullName': fullName,
+          'email': email,
+          'phoneNumber': phoneNumber,
+          'password': password,
+          'code': code,
+        }),
+      ),
     );
     if (res.statusCode != 200 && res.statusCode != 201) {
       throw Exception(apiErrorMessage(res));
@@ -89,20 +110,24 @@ class AuthService {
 
   /// Gửi mã 6 số vào email. Trả về câu thông báo của server.
   Future<String> forgotPassword(String email) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Auth/forgot-password'),
-      headers: _json,
-      body: jsonEncode({'email': email}),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Auth/forgot-password'),
+        headers: _json,
+        body: jsonEncode({'email': email}),
+      ),
     );
     if (res.statusCode != 200) throw Exception(apiErrorMessage(res));
     return apiErrorMessage(res);
   }
 
   Future<void> resetPassword({required String email, required String code, required String newPassword}) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Auth/reset-password'),
-      headers: _json,
-      body: jsonEncode({'email': email, 'code': code, 'newPassword': newPassword}),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Auth/reset-password'),
+        headers: _json,
+        body: jsonEncode({'email': email, 'code': code, 'newPassword': newPassword}),
+      ),
     );
     if (res.statusCode != 200) throw Exception(apiErrorMessage(res));
   }

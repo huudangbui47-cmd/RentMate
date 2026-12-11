@@ -61,13 +61,17 @@ class PublicProfile {
 
 class AccountService {
   Future<PublicProfile> getPublicProfile(String userId) async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Users/$userId'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(
+      http.get(Uri.parse('$apiBaseUrl/api/Users/$userId'), headers: await AuthService().authHeaders()),
+    );
     checkResponse(res);
     return PublicProfile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<Profile> getProfile() async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Account/me'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(
+      http.get(Uri.parse('$apiBaseUrl/api/Account/me'), headers: await AuthService().authHeaders()),
+    );
     checkResponse(res);
     return Profile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -77,10 +81,12 @@ class AccountService {
     required String phoneNumber,
     required String address,
   }) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Account/me'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'fullName': fullName, 'phoneNumber': phoneNumber, 'address': address.isEmpty ? null : address}),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Account/me'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'fullName': fullName, 'phoneNumber': phoneNumber, 'address': address.isEmpty ? null : address}),
+      ),
     );
     checkResponse(res);
     final profile = Profile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -94,12 +100,12 @@ class AccountService {
     final req = http.MultipartRequest('POST', Uri.parse('$apiBaseUrl/api/Account/avatar'))
       ..headers.addAll(headers)
       ..files.add(await http.MultipartFile.fromPath('file', file.path, filename: file.name));
-    final res = await http.Response.fromStream(await req.send());
+    final res = await withApiTimeout(http.Response.fromStream(await withApiTimeout(req.send())));
     checkResponse(res);
     return Profile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  /// Gửi số CCCD 12 số kèm ảnh mặt trước & mặt sau để quản trị duyệt.
+  /// Gửi số CCCD 12 số kèm ảnh mặt trước & mặt sau để AI kiểm tra sơ bộ và quản trị duyệt.
   Future<Profile> submitIdentity({
     required String citizenIdNumber,
     required XFile frontFile,
@@ -112,17 +118,22 @@ class AccountService {
       ..fields['citizenIdNumber'] = citizenIdNumber.trim()
       ..files.add(await http.MultipartFile.fromPath('frontFile', frontFile.path, filename: frontFile.name))
       ..files.add(await http.MultipartFile.fromPath('backFile', backFile.path, filename: backFile.name));
-    final res = await http.Response.fromStream(await req.send());
+    final res = await withApiTimeout(
+      http.Response.fromStream(await withApiTimeout(req.send(), timeout: aiApiTimeout)),
+      timeout: aiApiTimeout,
+    );
     checkResponse(res);
     return Profile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   /// Đổi mật khẩu xong server cấp token mới (token cũ ở mọi máy hết hiệu lực).
   Future<void> changePassword(String currentPassword, String newPassword) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Account/password'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'currentPassword': currentPassword, 'newPassword': newPassword}),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Account/password'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'currentPassword': currentPassword, 'newPassword': newPassword}),
+      ),
     );
     checkResponse(res);
     await AuthService().saveSession(jsonDecode(res.body) as Map<String, dynamic>);

@@ -580,13 +580,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     context,
   ).push(MaterialPageRoute(builder: (_) => ExploreScreen(initial: filter, standalone: true))).then((_) => _load());
 
-  void _openItem(Item item) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => ItemDetailScreen(itemId: item.id))).then((_) => _load());
-
   @override
   Widget build(BuildContext context) {
-    final popular = _catalog.apply(ItemFilter(sort: 'popular')).take(8).toList();
     return Scaffold(
       appBar: ubiStatusBarSpace,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -639,7 +634,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         catalog: _catalog,
                         onTap: (c) => openCategoryScreen(context, _catalog, c).then((_) => _load()),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: pagePadding),
                         child: FilledButton(
@@ -647,31 +642,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           child: Text(tr('Xem tất cả sản phẩm')),
                         ),
                       ),
-                      if (popular.isNotEmpty) ...[
-                        const SizedBox(height: 24),
-                        UbiSectionTitle(
-                          tr('Phổ biến'),
-                          size: 20,
-                          action: tr('Xem tất cả'),
-                          onAction: () => _openExplore(ItemFilter(sort: 'popular')),
-                        ),
-                        const SizedBox(height: 14),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: pagePadding),
-                          child: Column(
-                            children: [
-                              for (var i = 0; i < popular.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 20),
-                                UbiFeaturedProductCard(
-                                  item: popular[i],
-                                  height: 196,
-                                  onTap: () => _openItem(popular[i]),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ]),
                 ),

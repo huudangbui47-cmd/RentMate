@@ -58,7 +58,12 @@ namespace RentMate.Service.Services
                     ["height"] = 20
                 };
 
-                var data = await SendAsync(HttpMethod.Post, "/v2/shipping-order/fee", body, true);
+                var data = await SendAsync(
+                    HttpMethod.Post,
+                    "/v2/shipping-order/fee",
+                    body,
+                    true,
+                    timeout: TimeSpan.FromSeconds(4));
 
                 if (data.TryGetProperty("total", out var total) && total.ValueKind == JsonValueKind.Number)
                 {
@@ -178,7 +183,12 @@ namespace RentMate.Service.Services
             _ => status
         };
 
-        private async Task<JsonElement> SendAsync(HttpMethod method, string path, object? body, bool withShop)
+        private async Task<JsonElement> SendAsync(
+            HttpMethod method,
+            string path,
+            object? body,
+            bool withShop,
+            TimeSpan? timeout = null)
         {
             if (!IsEnabled)
                 throw new InvalidOperationException("Chưa bật giao hàng GHN, vui lòng chọn nhận đồ trực tiếp.");
@@ -197,10 +207,12 @@ namespace RentMate.Service.Services
 
             try
             {
-                response = await _http.SendAsync(request);
-                text = await response.Content.ReadAsStringAsync();
+                using var cts = timeout.HasValue ? new CancellationTokenSource(timeout.Value) : null;
+                var ct = cts?.Token ?? CancellationToken.None;
+                response = await _http.SendAsync(request, ct);
+                text = await response.Content.ReadAsStringAsync(ct);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
             {
                 _logger.LogError(ex, "Không gọi được GHN {Path}", path);
                 throw new InvalidOperationException("Không kết nối được GHN, vui lòng thử lại sau.");

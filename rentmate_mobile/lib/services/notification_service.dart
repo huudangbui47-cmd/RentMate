@@ -60,9 +60,11 @@ class AppNotification {
 
 class NotificationService {
   Future<List<AppNotification>> getMine() async {
-    final res = await http.get(
-      Uri.parse('$apiBaseUrl/api/Notifications'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.get(
+        Uri.parse('$apiBaseUrl/api/Notifications'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
     return (jsonDecode(res.body) as List)
@@ -71,26 +73,32 @@ class NotificationService {
   }
 
   Future<int> getUnreadCount() async {
-    final res = await http.get(
-      Uri.parse('$apiBaseUrl/api/Notifications/unread-count'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.get(
+        Uri.parse('$apiBaseUrl/api/Notifications/unread-count'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
     return (jsonDecode(res.body) as Map<String, dynamic>)['count'] as int;
   }
 
   Future<void> markRead(int id) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Notifications/$id/read'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Notifications/$id/read'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
   }
 
   Future<void> markAllRead() async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Notifications/read-all'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Notifications/read-all'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
   }
@@ -114,6 +122,7 @@ class NotificationCenter {
   void Function()? openList;
 
   Timer? _timer;
+  Timer? _popupTimer;
   bool _checking = false;
   bool _hasBaseline =
       false; // lần hỏi đầu tiên chỉ lấy mốc, không hiện popup cho thông báo cũ
@@ -127,6 +136,8 @@ class NotificationCenter {
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _popupTimer?.cancel();
+    _popupTimer = null;
   }
 
   /// Đăng xuất: dừng và xóa số đếm an toàn (tránh gọi notifyListeners khi widget tree đang khóa).
@@ -170,45 +181,66 @@ class NotificationCenter {
   void _showPopup(AppNotification? single, int newCount) {
     final messenger = scaffoldMessengerKey.currentState;
     if (messenger == null) return;
+    _popupTimer?.cancel();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 6),
-          content: Row(
-            children: [
-              Icon(
-                single?.icon ?? Icons.notifications_active_outlined,
-                color: Colors.white,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      single?.title ??
-                          tr('Bạn có {0} thông báo mới', [newCount]),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+          duration: const Duration(seconds: 3),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          backgroundColor: const Color(0xFF164234),
+          content: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              _popupTimer?.cancel();
+              messenger.hideCurrentSnackBar();
+              openList?.call();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    single?.icon ?? Icons.notifications_active_outlined,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          single?.title ?? tr('Bạn có {0} thông báo mới', [newCount]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                        ),
+                        if (single != null)
+                          Text(
+                            single.message,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                          ),
+                      ],
                     ),
-                    if (single != null)
-                      Text(
-                        single.message,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 20),
+                ],
               ),
-            ],
-          ),
-          action: SnackBarAction(
-            label: 'Xem',
-            onPressed: () => openList?.call(),
+            ),
           ),
         ),
       );
+    // Đảm bảo luôn tự tắt sau đúng 3 giây trên mọi máy Android (không bị kẹt)
+    _popupTimer = Timer(const Duration(seconds: 3), () {
+      scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
+    });
   }
 }

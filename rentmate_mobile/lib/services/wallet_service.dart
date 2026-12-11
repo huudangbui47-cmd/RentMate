@@ -88,29 +88,31 @@ class WalletService {
   Uri _url(String path) => Uri.parse('$apiBaseUrl/api/Wallet$path');
 
   Future<WalletSummary> getSummary() async {
-    final res = await http.get(_url(''), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(http.get(_url(''), headers: await AuthService().authHeaders()));
     checkResponse(res);
     return WalletSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<List<WalletTransaction>> getHistory() async {
-    final res = await http.get(_url('/transactions'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(http.get(_url('/transactions'), headers: await AuthService().authHeaders()));
     checkResponse(res);
     return (jsonDecode(res.body) as List).map((e) => WalletTransaction.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<DepositRequest> createDeposit(num amount) async {
-    final res = await http.post(
-      _url('/deposits'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'amount': amount}),
+    final res = await withApiTimeout(
+      http.post(
+        _url('/deposits'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'amount': amount}),
+      ),
     );
     checkResponse(res);
     return DepositRequest.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<DepositRequest> getDeposit(int id) async {
-    final res = await http.get(_url('/deposits/$id'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(http.get(_url('/deposits/$id'), headers: await AuthService().authHeaders()));
     checkResponse(res);
     return DepositRequest.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -120,28 +122,34 @@ class WalletService {
     required String accountNumber,
     required String accountName,
   }) async {
-    final res = await http.put(
-      _url('/bank-info'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'bankName': bankName, 'bankAccountNumber': accountNumber, 'bankAccountName': accountName}),
+    final res = await withApiTimeout(
+      http.put(
+        _url('/bank-info'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'bankName': bankName, 'bankAccountNumber': accountNumber, 'bankAccountName': accountName}),
+      ),
     );
     checkResponse(res);
   }
 
   Future<void> createWithdraw(num amount) async {
-    final res = await http.post(
-      _url('/withdrawals'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'amount': amount}),
+    final res = await withApiTimeout(
+      http.post(
+        _url('/withdrawals'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'amount': amount}),
+      ),
     );
     checkResponse(res);
   }
 
   /// Thanh toán toàn bộ khoản nợ bồi thường vượt cọc từ số dư khả dụng trong ví.
   Future<WalletSummary> payPenalty() async {
-    final res = await http.post(
-      _url('/pay-penalty'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.post(
+        _url('/pay-penalty'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
     return WalletSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);

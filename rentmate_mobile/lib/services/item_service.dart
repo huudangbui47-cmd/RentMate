@@ -140,22 +140,26 @@ class ItemService {
 
   /// Đồ đã được duyệt (trang chủ).
   Future<List<Item>> getItems() async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Items'));
+    final res = await withApiTimeout(http.get(Uri.parse('$apiBaseUrl/api/Items')));
     if (res.statusCode != 200) throw Exception(tr('Không tải được danh sách đồ ({0})', [res.statusCode]));
     return _parseList(res.body);
   }
 
   /// Đồ của tôi, mọi trạng thái (kể cả chờ duyệt / bị từ chối).
   Future<List<Item>> getMyItems() async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Items/my'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(
+      http.get(Uri.parse('$apiBaseUrl/api/Items/my'), headers: await AuthService().authHeaders()),
+    );
     checkResponse(res);
     return _parseList(res.body);
   }
 
   Future<Item> getItem(int id) async {
-    final res = await http.get(
-      Uri.parse('$apiBaseUrl/api/Items/$id'),
-      headers: await AuthService().optionalAuthHeaders(),
+    final res = await withApiTimeout(
+      http.get(
+        Uri.parse('$apiBaseUrl/api/Items/$id'),
+        headers: await AuthService().optionalAuthHeaders(),
+      ),
     );
     if (res.statusCode == 404) throw Exception(tr('Đồ này không còn trên RentMate'));
     if (res.statusCode != 200) throw Exception(tr('Không tải được thông tin đồ ({0})', [res.statusCode]));
@@ -164,7 +168,7 @@ class ItemService {
 
   /// Các khoảng ngày đã có khách thuê (từ hôm nay trở đi) để chặn trên lịch.
   Future<List<DateTimeRange>> getBookedDates(int itemId) async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Items/$itemId/booked-dates'));
+    final res = await withApiTimeout(http.get(Uri.parse('$apiBaseUrl/api/Items/$itemId/booked-dates')));
     if (res.statusCode != 200) {
       throw Exception(tr('Không kiểm tra được lịch thuê ({0})', [res.statusCode]));
     }
@@ -179,7 +183,7 @@ class ItemService {
 
   /// Danh mục đang hoạt động, mỗi danh mục cha đứng trước các danh mục con của nó.
   Future<List<Category>> getCategories() async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Categories'));
+    final res = await withApiTimeout(http.get(Uri.parse('$apiBaseUrl/api/Categories')));
     if (res.statusCode != 200) throw Exception(tr('Không tải được danh mục ({0})', [res.statusCode]));
     return (jsonDecode(res.body) as List).map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
   }
@@ -218,9 +222,11 @@ class ItemService {
       'discountMinDays': discountMinDays,
     });
     final headers = await AuthService().authHeaders();
-    final res = id == null
-        ? await http.post(Uri.parse('$apiBaseUrl/api/Items'), headers: headers, body: body)
-        : await http.put(Uri.parse('$apiBaseUrl/api/Items/$id'), headers: headers, body: body);
+    final res = await withApiTimeout(
+      id == null
+          ? http.post(Uri.parse('$apiBaseUrl/api/Items'), headers: headers, body: body)
+          : http.put(Uri.parse('$apiBaseUrl/api/Items/$id'), headers: headers, body: body),
+    );
     checkResponse(res);
     return Item.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -234,28 +240,34 @@ class ItemService {
     for (final f in files) {
       req.files.add(await http.MultipartFile.fromPath('files', f.path, filename: f.name));
     }
-    final res = await http.Response.fromStream(await req.send());
+    final res = await withApiTimeout(http.Response.fromStream(await withApiTimeout(req.send())));
     checkResponse(res);
   }
 
   Future<void> deleteImage(int itemId, int imageId) async {
-    final res = await http.delete(
-      Uri.parse('$apiBaseUrl/api/Items/$itemId/images/$imageId'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.delete(
+        Uri.parse('$apiBaseUrl/api/Items/$itemId/images/$imageId'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
   }
 
   Future<void> setPrimaryImage(int itemId, int imageId) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Items/$itemId/images/$imageId/primary'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Items/$itemId/images/$imageId/primary'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
   }
 
   Future<void> deleteItem(int id) async {
-    final res = await http.delete(Uri.parse('$apiBaseUrl/api/Items/$id'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(
+      http.delete(Uri.parse('$apiBaseUrl/api/Items/$id'), headers: await AuthService().authHeaders()),
+    );
     checkResponse(res);
   }
 

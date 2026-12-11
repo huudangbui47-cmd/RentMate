@@ -348,6 +348,91 @@ namespace RentMate.Service.Services
             }
         }
 
+        public async Task<List<(string Id, string Label)>> GetCustomersWithIdentityAsync()
+        {
+            var rows = await _userManager.Users
+                .AsNoTracking()
+                .Where(u => u.IdentityStatus != IdentityStatus.None || u.CitizenIdNumber != null)
+                .OrderBy(u => u.FullName)
+                .Select(u => new { u.Id, u.FullName, u.Email, u.CitizenIdNumber, u.IdentityStatus })
+                .ToListAsync();
+
+            return rows.Select(u => (
+                u.Id,
+                $"{u.FullName} ({u.Email})" + (string.IsNullOrWhiteSpace(u.CitizenIdNumber) ? "" : $" · {u.CitizenIdNumber}")
+            )).ToList();
+        }
+
+        public async Task<(int ResetCount, List<string> ImageUrlsToDelete)> DevResetIdentityAsync(
+            string? customerId,
+            string actorUserId,
+            string ipAddress)
+        {
+            List<ApplicationUser> targets;
+
+            if (!string.IsNullOrWhiteSpace(customerId))
+            {
+                var customer = await FindCustomerAsync(customerId);
+                targets = new List<ApplicationUser> { customer };
+            }
+            else
+            {
+                targets = await _userManager.Users
+                    .Where(u =>
+                        u.IdentityStatus != IdentityStatus.None ||
+                        u.CitizenIdNumber != null ||
+                        u.CitizenIdFrontUrl != null ||
+                        u.CitizenIdBackUrl != null)
+                    .ToListAsync();
+            }
+
+            if (targets.Count == 0)
+                return (0, new List<string>());
+
+            var urls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            await _unitOfWork.BeginTransactionAsync();
+            try
+            {
+                foreach (var u in targets)
+                {
+                    if (!string.IsNullOrWhiteSpace(u.CitizenIdFrontUrl)) urls.Add(u.CitizenIdFrontUrl.Trim());
+                    if (!string.IsNullOrWhiteSpace(u.CitizenIdBackUrl)) urls.Add(u.CitizenIdBackUrl.Trim());
+
+                    u.CitizenIdNumber = null;
+                    u.CitizenIdFrontUrl = null;
+                    u.CitizenIdBackUrl = null;
+                    u.IdentityStatus = IdentityStatus.None;
+                    u.IdentityRejectionReason = null;
+                    u.IdentityVerifiedAt = null;
+
+                    var res = await _userManager.UpdateAsync(u);
+                    if (!res.Succeeded)
+                        throw new InvalidOperationException(string.Join(" ", res.Errors.Select(e => e.Description)));
+                }
+
+                await _auditLogService.RecordAsync(
+                    "DevResetIdentity",
+                    "Customer",
+                    string.IsNullOrWhiteSpace(customerId) ? null : customerId,
+                    string.IsNullOrWhiteSpace(customerId)
+                        ? $"[Dev] Đặt lại xác thực CCCD cho toàn bộ {targets.Count} tài khoản."
+                        : $"[Dev] Đặt lại xác thực CCCD cho {targets[0].FullName} ({targets[0].Email}).",
+                    ipAddress,
+                    actorUserId);
+
+                await _unitOfWork.SaveChangesAsync();
+                await _unitOfWork.CommitTransactionAsync();
+            }
+            catch
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                throw;
+            }
+
+            return (targets.Count, urls.ToList());
+        }
+
         private const string ConcurrencyMessage = "Khách hàng này vừa được cập nhật ở nơi khác. Vui lòng tải lại trang rồi sửa lại.";
 
         // Hệ thống sinh mật khẩu tạm và chỉ gửi vào email của khách; người bấm không nhìn thấy,

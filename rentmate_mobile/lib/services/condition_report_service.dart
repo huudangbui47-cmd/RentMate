@@ -57,12 +57,12 @@ class ConditionReportService {
   Uri _url(int rentalId) => Uri.parse('$apiBaseUrl/api/rentals/$rentalId/condition-reports');
 
   Future<List<ConditionReport>> getReports(int rentalId) async {
-    final res = await http.get(_url(rentalId), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(http.get(_url(rentalId), headers: await AuthService().authHeaders()));
     checkResponse(res);
     return (jsonDecode(res.body) as List).map((e) => ConditionReport.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  /// Gửi ảnh thật (multipart). AI xem ảnh nên có thể mất 10-30 giây.
+  /// Gửi ảnh thật (multipart). AI xem ảnh nên giới hạn timeout 45 giây để không bao giờ treo.
   Future<ConditionReport> create({
     required int rentalId,
     required String reportType,
@@ -80,7 +80,10 @@ class ConditionReportService {
     for (final f in images) {
       req.files.add(await http.MultipartFile.fromPath('files', f.path, filename: f.name));
     }
-    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
+    final res = await withApiTimeout(
+      http.Response.fromStream(await withApiTimeout(req.send(), timeout: aiApiTimeout)),
+      timeout: aiApiTimeout,
+    );
     checkResponse(res);
     return ConditionReport.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }

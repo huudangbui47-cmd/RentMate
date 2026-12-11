@@ -203,7 +203,9 @@ Map<String, String> get rentalStatusLabels => {
 
 class RentalService {
   Future<List<Rental>> getMyRentals() async {
-    final res = await http.get(Uri.parse('$apiBaseUrl/api/Rentals/my'), headers: await AuthService().authHeaders());
+    final res = await withApiTimeout(
+      http.get(Uri.parse('$apiBaseUrl/api/Rentals/my'), headers: await AuthService().authHeaders()),
+    );
     checkResponse(res);
     return (jsonDecode(res.body) as List).map((e) => Rental.fromJson(e as Map<String, dynamic>)).toList();
   }
@@ -215,56 +217,66 @@ class RentalService {
     String? note,
     ShipTo? shipTo,
   }) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Rentals'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({
-        'itemId': itemId,
-        'startDate': _dateOnly(startDate),
-        'endDate': _dateOnly(endDate),
-        'requestNote': (note == null || note.isEmpty) ? null : note,
-        // 1 = gặp trực tiếp, 2 = giao qua GHN
-        'deliveryMethod': shipTo == null ? 1 : 2,
-        if (shipTo != null) ...shipTo.toJson(),
-      }),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Rentals'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({
+          'itemId': itemId,
+          'startDate': _dateOnly(startDate),
+          'endDate': _dateOnly(endDate),
+          'requestNote': (note == null || note.isEmpty) ? null : note,
+          // 1 = gặp trực tiếp, 2 = giao qua GHN
+          'deliveryMethod': shipTo == null ? 1 : 2,
+          if (shipTo != null) ...shipTo.toJson(),
+        }),
+      ),
     );
     checkResponse(res);
   }
 
   /// action: approve | reject | pay | cancel | pickup | return | complete | accept-damage
   Future<void> updateStatus(int rentalId, String action) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/$action'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/$action'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
   }
 
   /// Hủy đơn, có thể kèm lý do (vd. từ chối nhận vì đồ khác tin đăng).
   Future<void> cancel(int rentalId, {String? reason}) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/cancel'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'reason': reason}),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/cancel'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'reason': reason}),
+      ),
     );
     checkResponse(res);
   }
 
   /// Hoàn tất đơn. Chủ đồ gửi số tiền trừ cọc (0 = hoàn đủ); người thuê gọi không kèm gì khi chủ đồ quá hạn kiểm tra.
   Future<void> complete(int rentalId, {num damageAmount = 0, String? damageNote}) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/complete'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'damageAmount': damageAmount, 'damageNote': damageNote}),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/complete'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'damageAmount': damageAmount, 'damageNote': damageNote}),
+      ),
     );
     checkResponse(res);
   }
 
   Future<void> dispute(int rentalId, String reason) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/dispute'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'reason': reason}),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/dispute'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'reason': reason}),
+      ),
     );
     checkResponse(res);
   }
@@ -279,7 +291,7 @@ class RentalService {
     for (final f in images) {
       req.files.add(await http.MultipartFile.fromPath('files', f.path, filename: f.name));
     }
-    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    final res = await withApiTimeout(http.Response.fromStream(await withApiTimeout(req.send())));
     checkResponse(res);
   }
 
@@ -293,7 +305,7 @@ class RentalService {
     for (final f in images) {
       req.files.add(await http.MultipartFile.fromPath('files', f.path, filename: f.name));
     }
-    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    final res = await withApiTimeout(http.Response.fromStream(await withApiTimeout(req.send())));
     checkResponse(res);
   }
 
@@ -302,20 +314,24 @@ class RentalService {
 
   /// Chủ đồ báo chưa nhận lại được đồ → chuyển Disputed khóa cọc.
   Future<void> reportReturnNotReceived(int rentalId, {String? reason}) async {
-    final res = await http.put(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/report-not-returned'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'reason': reason}),
+    final res = await withApiTimeout(
+      http.put(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/report-not-returned'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'reason': reason}),
+      ),
     );
     checkResponse(res);
   }
 
   /// Người thuê gửi yêu cầu gia hạn ngày trả (tạm trừ phí gia hạn vào Escrow).
   Future<void> requestExtension(int rentalId, DateTime newEndDate) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/extend'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'newEndDate': _dateOnly(newEndDate)}),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/extend'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'newEndDate': _dateOnly(newEndDate)}),
+      ),
     );
     checkResponse(res);
   }
@@ -331,9 +347,11 @@ class RentalService {
 
   /// Lấy danh sách tin nhắn trao đổi trong đơn thuê.
   Future<List<ChatMessage>> getMessages(int rentalId) async {
-    final res = await http.get(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/messages'),
-      headers: await AuthService().authHeaders(),
+    final res = await withApiTimeout(
+      http.get(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/messages'),
+        headers: await AuthService().authHeaders(),
+      ),
     );
     checkResponse(res);
     return (jsonDecode(res.body) as List).map((e) => ChatMessage.fromJson(e as Map<String, dynamic>)).toList();
@@ -341,10 +359,12 @@ class RentalService {
 
   /// Gửi tin nhắn mới trong đơn thuê (tự che SĐT trước khi thanh toán vào Ví tạm giữ).
   Future<ChatMessage> sendMessage(int rentalId, String content) async {
-    final res = await http.post(
-      Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/messages'),
-      headers: await AuthService().authHeaders(),
-      body: jsonEncode({'content': content}),
+    final res = await withApiTimeout(
+      http.post(
+        Uri.parse('$apiBaseUrl/api/Rentals/$rentalId/messages'),
+        headers: await AuthService().authHeaders(),
+        body: jsonEncode({'content': content}),
+      ),
     );
     checkResponse(res);
     return ChatMessage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);

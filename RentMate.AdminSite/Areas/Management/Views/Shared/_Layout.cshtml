@@ -42,7 +42,6 @@
         (Label: "Nội dung", AdminOnly: false, Links: new[]
         {
             L("Policy", "file-description", "Quy định cho thuê"),
-            L("Banner", "photo", "Banner trang chủ"),
             L("Language", "language", "Ngôn ngữ")
         }),
         (Label: "Hệ thống", AdminOnly: true, Links: new[]
@@ -63,7 +62,7 @@
         "escrow" => "Ví tạm giữ",
         "payment" => "Thanh toán",
         "policy" => "Quy định cho thuê",
-        "banner" => "Banner trang chủ",
+        "banner" => "Ảnh bìa Blog",
         "language" => "Ngôn ngữ",
         "user" => "Tài khoản quản lý",
         "auditlog" => "Nhật ký hệ thống",
@@ -121,12 +120,17 @@
                         @foreach (var link in visibleLinks)
                         {
                             bool active = IsActive(link.Controller);
+                            string badgeKey = link.Controller.ToLowerInvariant();
                             <li>
                                 <a class="sq-nav-link @(active ? "active" : "")"
                                    asp-area="Management" asp-controller="@link.Controller" asp-action="Index"
                                    aria-current="@(active ? "page" : null)">
                                     <i class="ti ti-@link.Icon"></i>
-                                    <span>@link.Text</span>
+                                    <span class="sq-nav-text">@link.Text</span>
+                                    @if (badgeKey is "rental" or "item" or "customer" or "escrow" or "wallet")
+                                    {
+                                        <span class="sq-nav-badge d-none" data-pending-badge="@badgeKey" aria-label="Số mục cần xử lý"></span>
+                                    }
                                 </a>
                             </li>
                         }
@@ -207,42 +211,18 @@
                     </form>
 
                     <div class="dropdown">
-                        <button type="button" class="sq-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Lối tắt cần xử lý" aria-label="Lối tắt cần xử lý">
+                        <button type="button" class="sq-icon-btn sq-bell-btn" id="sqBellBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Thông báo &amp; Việc cần xử lý" aria-label="Thông báo và việc cần xử lý">
                             <i class="ti ti-bell"></i>
+                            <span class="sq-bell-badge d-none" id="sqBellBadge"></span>
                         </button>
                         <div class="dropdown-menu dropdown-menu-end sq-notif-menu">
                             <div class="sq-notif-head">
-                                <strong>Lối tắt xử lý nhanh</strong>
-                                <span class="badge bg-primary">@roleDisplayName</span>
+                                <strong>Việc cần duyệt từ App</strong>
+                                <span class="sq-notif-total" id="sqNotifTotal">0 mục</span>
                             </div>
-                            <a class="sq-notif-item" asp-area="Management" asp-controller="Item" asp-action="Index" asp-route-status="@RentMate.Core.Enums.ItemStatus.PendingApproval">
-                                <span class="sq-notif-ico amber"><i class="ti ti-package"></i></span>
-                                <span class="min-w-0">
-                                    <strong class="d-block small">Đồ chờ duyệt</strong>
-                                    <small class="text-muted">Xem và duyệt đồ mới khách đăng</small>
-                                </span>
-                            </a>
-                            <a class="sq-notif-item" asp-area="Management" asp-controller="Rental" asp-action="Index" asp-route-status="@RentMate.Core.Enums.RentalStatus.Pending">
-                                <span class="sq-notif-ico teal"><i class="ti ti-shopping-cart"></i></span>
-                                <span class="min-w-0">
-                                    <strong class="d-block small">Đơn thuê chờ duyệt</strong>
-                                    <small class="text-muted">Theo dõi đơn thuê mới &amp; quá hạn</small>
-                                </span>
-                            </a>
-                            <a class="sq-notif-item" asp-area="Management" asp-controller="Escrow" asp-action="Index" asp-route-filter="conflict">
-                                <span class="sq-notif-ico amber"><i class="ti ti-scale"></i></span>
-                                <span class="min-w-0">
-                                    <strong class="d-block small">Mâu thuẫn phạt cọc</strong>
-                                    <small class="text-muted">Xem ví tạm giữ và duyệt xử phạt cọc</small>
-                                </span>
-                            </a>
-                            <a class="sq-notif-item" asp-area="Management" asp-controller="Wallet" asp-action="Index">
-                                <span class="sq-notif-ico blue"><i class="ti ti-wallet"></i></span>
-                                <span class="min-w-0">
-                                    <strong class="d-block small">Yêu cầu nạp / rút tiền</strong>
-                                    <small class="text-muted">Kiểm tra sao kê và duyệt giao dịch ví</small>
-                                </span>
-                            </a>
+                            <div id="sqNotifList">
+                                <div class="sq-notif-empty">Đang tải thông báo...</div>
+                            </div>
                         </div>
                     </div>
 
@@ -328,6 +308,101 @@
             const backdrop = document.getElementById("sqBackdrop");
             if (toggle) toggle.addEventListener("click", () => document.body.classList.toggle("sq-sidebar-open"));
             if (backdrop) backdrop.addEventListener("click", () => document.body.classList.remove("sq-sidebar-open"));
+
+            // Cập nhật huy hiệu số đếm xanh lá trên Sidebar & chuông thông báo mỗi 15 giây
+            const pendingUrl = '@Url.Action("PendingCounts", "Dashboard", new { area = "Management" })';
+            const urls = {
+                item: '@Url.Action("Index", "Item", new { area = "Management", status = RentMate.Core.Enums.ItemStatus.PendingApproval })',
+                customer: '@Url.Action("Index", "Customer", new { area = "Management", identityStatus = RentMate.Core.Enums.IdentityStatus.Pending })',
+                escrow: '@Url.Action("Index", "Escrow", new { area = "Management", filter = "conflict" })',
+                wallet: '@Url.Action("Index", "Wallet", new { area = "Management", status = RentMate.Core.Enums.WalletTransactionStatus.Pending })',
+                rental: '@Url.Action("Index", "Rental", new { area = "Management", status = RentMate.Core.Enums.RentalStatus.Pending })'
+            };
+
+            function formatRelative(iso) {
+                if (!iso) return "";
+                const utc = iso.endsWith("Z") ? iso : iso + "Z";
+                const d = new Date(utc);
+                if (isNaN(d.getTime())) return "";
+                const diffMin = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+                if (diffMin < 1) return "Vừa xong";
+                if (diffMin < 60) return diffMin + " phút trước";
+                const diffH = Math.floor(diffMin / 60);
+                if (diffH < 24) return diffH + " giờ trước";
+                return d.toLocaleDateString("vi-VN");
+            }
+
+            function setBadge(key, count) {
+                const el = document.querySelector('[data-pending-badge="' + key + '"]');
+                if (!el) return;
+                if (count > 0) {
+                    el.textContent = count > 99 ? "99+" : String(count);
+                    el.classList.remove("d-none");
+                } else {
+                    el.textContent = "";
+                    el.classList.add("d-none");
+                }
+            }
+
+            function renderBell(data) {
+                const bellBadge = document.getElementById("sqBellBadge");
+                const totalEl = document.getElementById("sqNotifTotal");
+                const listEl = document.getElementById("sqNotifList");
+                if (!listEl) return;
+
+                const total = data.total || 0;
+                if (bellBadge) {
+                    if (total > 0) {
+                        bellBadge.textContent = total > 99 ? "99+" : String(total);
+                        bellBadge.classList.remove("d-none");
+                    } else {
+                        bellBadge.classList.add("d-none");
+                    }
+                }
+                if (totalEl) totalEl.textContent = total + " mục";
+
+                const entries = [
+                    { count: data.items || 0, title: (data.items || 0) + " sản phẩm mới chờ duyệt", sub: "Kiểm duyệt đồ khách đăng", url: urls.item, icon: "package", tone: "green", at: data.latestItemAt },
+                    { count: data.customers || 0, title: (data.customers || 0) + " hồ sơ xác thực CCCD mới", sub: "Đối chiếu và duyệt CCCD", url: urls.customer, icon: "id-badge-2", tone: "teal", at: data.latestCustomerAt },
+                    { count: data.escrow || 0, title: (data.escrow || 0) + " đơn khiếu nại / mâu thuẫn", sub: "Phân xử tiền cọc tạm giữ", url: urls.escrow, icon: "scale", tone: "amber", at: data.latestEscrowAt },
+                    { count: data.wallet || 0, title: (data.wallet || 0) + " yêu cầu nạp / rút tiền", sub: "Duyệt giao dịch ví chờ xử lý", url: urls.wallet, icon: "wallet", tone: "blue", at: data.latestWalletAt },
+                    { count: (data.pendingRentals || 0) + (data.overdueRentals || 0), title: ((data.pendingRentals || 0) + (data.overdueRentals || 0)) + " đơn thuê mới / quá hạn", sub: "Theo dõi đơn cần chú ý", url: urls.rental, icon: "shopping-cart", tone: "teal", at: data.latestRentalAt }
+                ].filter(x => x.count > 0);
+
+                if (entries.length === 0) {
+                    listEl.innerHTML = '<div class="sq-notif-empty"><i class="ti ti-circle-check me-1 text-success"></i>Mọi mục đã được xử lý xong</div>';
+                    return;
+                }
+
+                listEl.innerHTML = entries.map(item => {
+                    const timeTxt = formatRelative(item.at);
+                    return '<a class="sq-notif-item" href="' + item.url + '">' +
+                        '<span class="sq-notif-ico ' + item.tone + '"><i class="ti ti-' + item.icon + '"></i></span>' +
+                        '<span class="min-w-0 flex-grow-1">' +
+                        '<strong class="d-block small">' + item.title + '</strong>' +
+                        '<small class="text-muted">' + item.sub + (timeTxt ? ' · ' + timeTxt : '') + '</small>' +
+                        '</span>' +
+                        '<span class="sq-notif-count">' + item.count + '</span>' +
+                        '</a>';
+                }).join("");
+            }
+
+            async function pollPending() {
+                try {
+                    const res = await fetch(pendingUrl, { credentials: "same-origin", cache: "no-store" });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    setBadge("rental", data.rentals || 0);
+                    setBadge("item", data.items || 0);
+                    setBadge("customer", data.customers || 0);
+                    setBadge("escrow", data.escrow || 0);
+                    setBadge("wallet", data.wallet || 0);
+                    renderBell(data);
+                } catch (_) { }
+            }
+
+            document.addEventListener("DOMContentLoaded", pollPending);
+            setInterval(pollPending, 15000);
         })();
     </script>
     <script src="~/js/theme-toggle.js" asp-append-version="true"></script>

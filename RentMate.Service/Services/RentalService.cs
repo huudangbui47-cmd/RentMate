@@ -255,8 +255,6 @@ namespace RentMate.Service.Services
         public async Task<List<RentalDto>> GetMyRentalsAsync(
             string userId)
         {
-            await SyncRentalStatesAsync();
-
             var rentals = await RentalQuery()
                 .Where(r =>
                     r.RenterId == userId ||
@@ -2486,12 +2484,27 @@ namespace RentMate.Service.Services
             }
         }
 
+        // Chống nghẽn DB: chỉ cho phép quét tối đa 1 lần mỗi 60 giây trên toàn tiến trình, không dùng Serializable lock toàn bảng
+        private static long _lastSyncTicks = 0;
+        private static readonly long SyncIntervalTicks = TimeSpan.FromSeconds(60).Ticks;
+
         // Đồng bộ trạng thái định kỳ (HostedService & khi tải danh sách):
         // 1. Tự chuyển Rented quá EndDate (giờ VN) sang Overdue, hoàn lại phí gia hạn chưa được duyệt (nếu có)
         // 2. Tự đóng đơn Pending quá PendingTimeoutHours (24h) hoặc đã qua StartDate chưa duyệt
         public async Task SyncRentalStatesAsync()
         {
             var now = DateTime.UtcNow;
+            long nowTicks = now.Ticks;
+            long lastTicks = Interlocked.Read(ref _lastSyncTicks);
+            if (lastTicks != 0 && nowTicks - lastTicks < SyncIntervalTicks)
+            {
+                return;
+            }
+            if (Interlocked.CompareExchange(ref _lastSyncTicks, nowTicks, lastTicks) != lastTicks)
+            {
+                return;
+            }
+
             var todayVn = VietnamToday(now);
             var settings = await _settingService.GetAsync();
             var pendingCutoff = now.AddHours(-settings.PendingTimeoutHours);
@@ -2512,64 +2525,60 @@ namespace RentMate.Service.Services
                 return;
             }
 
-            await RunSeriallyAsync(async () =>
+            if (overdueIds.Count > 0)
             {
-                if (overdueIds.Count > 0)
+                var overdueRentals = await _unitOfWork.Rentals.GetByIdsAsync(overdueIds);
+                foreach (var r in overdueRentals)
                 {
-                    var overdueRentals = await _unitOfWork.Rentals.GetByIdsAsync(overdueIds);
-                    foreach (var r in overdueRentals)
+                    if (r.Status != RentalStatus.Rented || r.EndDate >= todayVn) continue;
+
+                    await _unitOfWork.Items.GetByIdAsync(r.ItemId);
+                    r.Status = RentalStatus.Overdue;
+
+                    // Quá ngày trả cũ mà yêu cầu gia hạn chưa được duyệt → hoàn 100% tiền tạm giữ gia hạn
+                    if (r.PendingExtensionAmount > 0)
                     {
-                        if (r.Status != RentalStatus.Rented || r.EndDate >= todayVn) continue;
+                        decimal extRefund = r.PendingExtensionAmount;
+                        r.PendingExtensionAmount = 0;
+                        r.PendingExtensionEndDate = null;
+                        r.PendingExtensionRequestedAt = null;
 
-                        await _unitOfWork.Items.GetByIdAsync(r.ItemId);
-                        r.Status = RentalStatus.Overdue;
-
-                        // Quá ngày trả cũ mà yêu cầu gia hạn chưa được duyệt → hoàn 100% tiền tạm giữ gia hạn
-                        if (r.PendingExtensionAmount > 0)
-                        {
-                            decimal extRefund = r.PendingExtensionAmount;
-                            r.PendingExtensionAmount = 0;
-                            r.PendingExtensionEndDate = null;
-                            r.PendingExtensionRequestedAt = null;
-
-                            await AddWalletEntryAsync(
-                                r.RenterId,
-                                extRefund,
-                                WalletTransactionType.Refund,
-                                r.Id,
-                                $"Hoàn phí gia hạn đơn #{r.Id} do hết hạn chưa được chủ đồ duyệt");
-                        }
-
-                        await _notificationService.AddAsync(r.RenterId, NotificationType.ReturnReminder,
-                            "Đơn thuê đã quá hạn trả đồ",
-                            $"Đơn #{r.Id} '{r.Item.ItemName}' đã quá hạn trả ({r.EndDate:dd/MM/yyyy}). Phí phạt trễ hạn là {settings.LateFeePercent}% giá thuê/ngày, vui lòng trả đồ sớm nhất.");
-
-                        await _notificationService.AddAsync(r.Item.OwnerId, NotificationType.ReturnReminder,
-                            "Đơn cho thuê bị quá hạn trả",
-                            $"Đơn #{r.Id} '{r.Item.ItemName}' đã quá ngày trả {r.EndDate:dd/MM/yyyy}. Hệ thống sẽ tự tính phí phạt trả trễ {settings.LateFeePercent}%/ngày khi tất toán.");
+                        await AddWalletEntryAsync(
+                            r.RenterId,
+                            extRefund,
+                            WalletTransactionType.Refund,
+                            r.Id,
+                            $"Hoàn phí gia hạn đơn #{r.Id} do hết hạn chưa được chủ đồ duyệt");
                     }
-                }
 
-                if (expiredPendingIds.Count > 0)
+                    await _notificationService.AddAsync(r.RenterId, NotificationType.ReturnReminder,
+                        "Đơn thuê đã quá hạn trả đồ",
+                        $"Đơn #{r.Id} '{r.Item.ItemName}' đã quá hạn trả ({r.EndDate:dd/MM/yyyy}). Phí phạt trễ hạn là {settings.LateFeePercent}% giá thuê/ngày, vui lòng trả đồ sớm nhất.");
+
+                    await _notificationService.AddAsync(r.Item.OwnerId, NotificationType.ReturnReminder,
+                        "Đơn cho thuê bị quá hạn trả",
+                        $"Đơn #{r.Id} '{r.Item.ItemName}' đã quá ngày trả {r.EndDate:dd/MM/yyyy}. Hệ thống sẽ tự tính phí phạt trả trễ {settings.LateFeePercent}%/ngày khi tất toán.");
+                }
+            }
+
+            if (expiredPendingIds.Count > 0)
+            {
+                var expiredRentals = await _unitOfWork.Rentals.GetByIdsAsync(expiredPendingIds);
+                foreach (var r in expiredRentals)
                 {
-                    var expiredRentals = await _unitOfWork.Rentals.GetByIdsAsync(expiredPendingIds);
-                    foreach (var r in expiredRentals)
-                    {
-                        if (r.Status != RentalStatus.Pending) continue;
+                    if (r.Status != RentalStatus.Pending) continue;
 
-                        await _unitOfWork.Items.GetByIdAsync(r.ItemId);
-                        r.Status = RentalStatus.Rejected;
-                        r.CancelReason = $"Quá thời hạn {settings.PendingTimeoutHours} giờ (hoặc đã qua ngày bắt đầu thuê) mà chủ đồ chưa phản hồi.";
+                    await _unitOfWork.Items.GetByIdAsync(r.ItemId);
+                    r.Status = RentalStatus.Rejected;
+                    r.CancelReason = $"Quá thời hạn {settings.PendingTimeoutHours} giờ (hoặc đã qua ngày bắt đầu thuê) mà chủ đồ chưa phản hồi.";
 
-                        await _notificationService.AddAsync(r.RenterId, NotificationType.RentalRejected,
-                            "Yêu cầu thuê đã hết hạn",
-                            $"Đơn #{r.Id} '{r.Item.ItemName}' đã tự động đóng vì chủ đồ không phản hồi trong {settings.PendingTimeoutHours} giờ.");
-                    }
+                    await _notificationService.AddAsync(r.RenterId, NotificationType.RentalRejected,
+                        "Yêu cầu thuê đã hết hạn",
+                        $"Đơn #{r.Id} '{r.Item.ItemName}' đã tự động đóng vì chủ đồ không phản hồi trong {settings.PendingTimeoutHours} giờ.");
                 }
+            }
 
-                await _unitOfWork.SaveChangesAsync();
-                return true;
-            });
+            await _unitOfWork.SaveChangesAsync();
         }
 
         private async Task SyncReturnTrackingInternalAsync(Rental rental)

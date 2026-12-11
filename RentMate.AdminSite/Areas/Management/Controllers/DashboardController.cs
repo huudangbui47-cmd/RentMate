@@ -21,5 +21,13 @@ namespace RentMate.AdminSite.Areas.Management.Controllers
 
             return View(model);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> PendingCounts()
+        {
+            Response.Headers["Cache-Control"] = "no-store";
+            var counts = await _dashboardService.GetPendingCountsAsync();
+            return Json(counts);
+        }
     }
 }

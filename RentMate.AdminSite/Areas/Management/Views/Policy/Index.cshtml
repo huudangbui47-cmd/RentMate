@@ -10,11 +10,7 @@
         <div>
             <h3 class="mb-1">Quy định cho thuê</h3>
             <p class="text-muted mb-0">
-                Chỉnh sửa linh hoạt bộ quy định hiển thị trực tiếp trên ứng dụng di động RentMate (không cần cập nhật app).
-                @if (Model.LastUpdatedAt.HasValue)
-                {
-                    <span> · Cập nhật lần cuối @Model.LastUpdatedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
-                }
+                Hiển thị trực tiếp trên app@(Model.LastUpdatedAt.HasValue ? $" · Cập nhật {Model.LastUpdatedAt.Value.ToLocalTime():dd/MM/yyyy HH:mm}" : "")
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -72,46 +68,37 @@
 
 <form asp-action="Save" method="post">
     <div class="card mb-4">
-        <div class="card-header pb-0">
+        <div class="card-header">
             <h5 class="mb-0">1. Quy định dành cho Chủ đồ</h5>
         </div>
         <div class="card-body">
-            <label asp-for="OwnerPolicy" class="form-label text-muted small">
-                Trách nhiệm mô tả trung thực khuyết điểm có sẵn, giao đúng hẹn, chụp ảnh biên bản và miễn trừ hao mòn tự nhiên.
-            </label>
             <textarea asp-for="OwnerPolicy" class="form-control" rows="8" maxlength="8000" required></textarea>
             <span asp-validation-for="OwnerPolicy" class="text-danger small"></span>
         </div>
     </div>
 
     <div class="card mb-4">
-        <div class="card-header pb-0">
+        <div class="card-header">
             <h5 class="mb-0">2. Quy định dành cho Người thuê</h5>
         </div>
         <div class="card-body">
-            <label asp-for="RenterPolicy" class="form-label text-muted small">
-                Kiểm tra lỗi ẩn trong khung giờ vàng sau khi nhận đồ, bảo quản tài sản, quy định trả sớm, phạt trả trễ và giao dịch an toàn qua Ví tạm giữ.
-            </label>
             <textarea asp-for="RenterPolicy" class="form-control" rows="8" maxlength="8000" required></textarea>
             <span asp-validation-for="RenterPolicy" class="text-danger small"></span>
         </div>
     </div>
 
     <div class="card mb-4">
-        <div class="card-header pb-0">
+        <div class="card-header">
             <h5 class="mb-0">3. Khung xử lý bồi thường &amp; Miễn trừ hao mòn tự nhiên</h5>
         </div>
         <div class="card-body">
-            <label asp-for="CompensationPolicy" class="form-label text-muted small">
-                Tiêu chí phân biệt hao mòn tự nhiên (0 đ), hư hỏng sửa được theo hóa đơn, mất phụ kiện và hư hỏng nặng vượt mức tiền cọc.
-            </label>
             <textarea asp-for="CompensationPolicy" class="form-control" rows="9" maxlength="8000" required></textarea>
             <span asp-validation-for="CompensationPolicy" class="text-danger small"></span>
         </div>
     </div>
 
     <div class="d-flex justify-content-end mb-4">
-        <button type="submit" class="btn btn-primary" onclick="return confirm('Lưu thay đổi Quy định cho thuê? Nội dung mới sẽ hiện trên app trong vòng 30 giây.');">
+        <button type="submit" class="btn btn-primary" onclick="return confirm('Lưu thay đổi Quy định cho thuê?');">
             Lưu Quy định cho thuê
         </button>
     </div>

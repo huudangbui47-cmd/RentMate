@@ -1069,6 +1069,7 @@ const en = <String, String>{
       'Due date was {0}. Late fee is {1}% of daily rent/day (deducted from deposit). For GHN returns, late days stop counting once picked up.',
   'Hoàn tiền trả sớm': 'Early return refund',
   '[Test/Demo] Chọn ảnh có sẵn': '[Test/Demo] Pick from gallery',
+  'Kết nối máy chủ quá hạn, vui lòng thử lại': 'Server connection timed out, please try again',
   'Hủy & Hoàn 100%': 'Cancel & 100% Refund',
   'Hủy do chủ đồ chậm giao': 'Cancel (Owner delayed)',
   'Hủy do chủ đồ chậm giao?': 'Cancel due to owner delay?',
